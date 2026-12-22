@@ -90,6 +90,9 @@ frame, without the wait for the screen. When it is well under 16 ms and frames
 are still late, the GPU is the limit: lower the render distance or use fast
 graphics.
 
+The `[time]` line after it splits a frame of the main thread by step, in
+milliseconds. `wait for gpu` is the time until the screen can be updated again.
+
 Three things that only help the Wii's single core are off on the Vita: the main
 thread's pacing sleeps (`experimental.g9_main_pacing_int`, default 0 here), the
 holder records around each lock, and offering more chunks than the mesher can

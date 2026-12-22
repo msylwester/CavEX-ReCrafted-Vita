@@ -2639,7 +2639,14 @@ void world_pre_render(struct world* w, struct camera* camera, mat4 view) {
 
 		chunk_pre_render(c, view, has_fog);
 
-		if(has_fog) {
+#ifdef PLATFORM_VITA
+		/* Keep the near to far order of the search. The GPU skips what is behind
+		 * a chunk that is already drawn, and nearer chunks are meshed first. */
+		const bool to_front = false;
+#else
+		const bool to_front = has_fog;
+#endif
+		if(to_front) {
 			ilist_chunks_remove(w->render, it);
 			ilist_chunks_push_front(w->render, c);
 		} else {
@@ -3278,14 +3285,6 @@ void world_update_lod_views(struct world* w, struct camera* const* cameras, size
 				if(c->lod != 2 && !(only_leaves && mesh_current && !c->mesh_leaves)) {
 					c->rebuild_displist = true;
 					chunk_mark_dirty(c);
-#ifdef PLATFORM_VITA
-					/* Leaves near the camera go see-through before new
-					 * chunks are built. The mesher is slow there, and trees
-					 * stayed solid right in front of a walking player. */
-					if(fancy && !restyle && (c->mesh_leaves || !mesh_current)
-					   && fdesired == FOLIAGE_FULL)
-						chunk_mark_urgent(c);
-#endif
 					SETTLE(world_settle_observe, SET_DIRTY_LOD, c, NULL, 0, 0,
 						   0, 0);
 				}
@@ -3468,6 +3467,53 @@ static size_t world_build_focus_band(struct world* w, size_t tokens,
 	return world_build_focus_pass(w, tokens, allow_far, false);
 }
 
+#ifdef PLATFORM_VITA
+#define BUILD_NEAR_RINGS 1
+#define BUILD_MAX_RINGS 12
+
+/* The mesher is the slow part there: a walking player leaves hundreds of chunks
+ * waiting, and most of them are marked urgent because a neighbour arrived. In the
+ * order of the passes in world_build_chunks (urgent first, then by hash table
+ * slot) trees and ground in front of the player waited behind chunks nobody
+ * could see. So here it is the chunks around the camera, then the visible ones
+ * from near to far, then the rest from near to far. */
+static size_t world_build_nearest(struct world* w, size_t tokens,
+								  bool allow_far) {
+	const bool focus = w->build_focus;
+	const bool first_mesh = w->build_focus_first_mesh;
+	const w_coord_t cx = w->build_focus_cx, cz = w->build_focus_cz;
+	const int radius = w->build_focus_radius;
+
+	if(!focus) {
+		w->build_focus_cx = w->lod_scan_key[1];
+		w->build_focus_cz = w->lod_scan_key[2];
+	}
+	w->build_focus_first_mesh = false;
+	w->build_focus_radius = BUILD_NEAR_RINGS;
+	tokens = world_build_focus_pass(w, tokens, allow_far, false);
+
+	size_t steps = 0;
+	const size_t cap = world_ilist_walk_cap(w);
+	ilist_chunks_it_t it;
+	ilist_chunks_it(it, w->render);
+	while(tokens > 0 && !ilist_chunks_end_p(it) && ++steps <= cap) {
+		struct chunk* c = ilist_chunks_ref(it);
+		if((c->lod != 1 || allow_far) && chunk_check_built(c))
+			tokens--;
+		ilist_chunks_next(it);
+	}
+
+	w->build_focus_radius = BUILD_MAX_RINGS;
+	tokens = world_build_focus_pass(w, tokens, allow_far, false);
+
+	w->build_focus_first_mesh = first_mesh;
+	w->build_focus_cx = cx;
+	w->build_focus_cz = cz;
+	w->build_focus_radius = radius;
+	return tokens;
+}
+#endif
+
 size_t world_build_chunks(struct world* w, size_t tokens, bool allow_far) {
 	assert(w);
 	if(thread_g9_lease_defer()) return tokens;
@@ -3490,6 +3536,10 @@ size_t world_build_chunks(struct world* w, size_t tokens, bool allow_far) {
 	const size_t usable = mesher_free > 0 ? (size_t)mesher_free : 0;
 	const size_t refused = tokens > usable ? tokens - usable : 0;
 	tokens -= refused;
+	if(tokens == 0)
+		return refused;
+	if(!w->build_focus_first_mesh)
+		return world_build_nearest(w, tokens, allow_far) + refused;
 #else
 	const size_t refused = 0;
 #endif
