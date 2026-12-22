@@ -3,6 +3,7 @@
 #define COLUMN_VIEW_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "block/blocks_data.h"
 
