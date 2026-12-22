@@ -347,7 +347,12 @@ void gfx_update_light(float daytime, float rain_strength, float thunder_strength
 	gfx_build_lightmap(colors, daytime, rain_strength, thunder_strength,
 					   light_lookup);
 
+#ifdef PLATFORM_VITA
+	/* packed four to a float4, see vita/shaders.h */
+	glUniform4fv(glGetUniformLocation(shader_prog, "lighting"), 64, colors);
+#else
 	glUniform1fv(glGetUniformLocation(shader_prog, "lighting"), 256, colors);
+#endif
 }
 
 float gfx_lookup_light(uint8_t light) {
