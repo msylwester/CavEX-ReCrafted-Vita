@@ -208,6 +208,35 @@ static struct {
 		enable_lighting;
 } uniform;
 
+#ifdef PLATFORM_VITA
+/* The programs for chunks (vita/shaders.h). In vitaGL a location names the
+ * uniform of one program, whichever program is in use. */
+#define CHUNK_CUTOUT 1
+#define CHUNK_FOG 2
+struct chunk_program {
+	GLuint program;
+	GLint mv, proj, texm, sky_subtract, light_floor, fog, fog_color, alpha_ref;
+	unsigned version; /* of chunk_state, as uploaded */
+};
+static struct chunk_program chunk_programs[4];
+
+/* What the calls below set in the general program, for the chunk programs. */
+static struct {
+	mat4 proj;
+	float fog_color[3];
+	float sky_subtract, light_floor, alpha_ref;
+	unsigned version; /* counts changes of the values above */
+	bool fog, alpha, texture, lighting, tint, modulate, no_holes;
+} chunk_state = {.version = 1};
+static struct chunk_program* chunk_program_used;
+/* For measuring: off means that chunks are drawn with the general program. */
+static bool chunk_programs_off;
+
+void gfx_chunk_programs(bool enable) {
+	chunk_programs_off = !enable;
+}
+#endif
+
 static void uniform_locations(void) {
 	uniform.tint_color = glGetUniformLocation(shader_prog, "tint_color");
 	uniform.tint_amount = glGetUniformLocation(shader_prog, "tint_amount");
@@ -250,6 +279,37 @@ static void* gfx_read_shader(const char* name) {
 	}
 	string_clear(p);
 	return data;
+}
+#endif
+
+#ifdef PLATFORM_VITA
+static void chunk_programs_create(void) {
+	for(size_t k = 0; k < 4; k++) {
+		struct chunk_program* p = chunk_programs + k;
+		char vertex[sizeof(vita_chunk_vertex_shader) + 64];
+		char fragment[sizeof(vita_chunk_fragment_shader) + 64];
+		const char* fog = k & CHUNK_FOG ? "#define FOG\n" : "";
+		const char* cutout = k & CHUNK_CUTOUT ? "#define CUTOUT\n" : "";
+		snprintf(vertex, sizeof(vertex), "%s%s", fog, vita_chunk_vertex_shader);
+		snprintf(fragment, sizeof(fragment), "%s%s%s", fog, cutout,
+				 vita_chunk_fragment_shader);
+		if(!create_shader(vertex, fragment, &p->program)) {
+			p->program = 0;
+			printf("[gfx] chunk shader %u is missing, the general one is used\n",
+				   (unsigned)k);
+			continue;
+		}
+		p->mv = glGetUniformLocation(p->program, "mv");
+		p->proj = glGetUniformLocation(p->program, "proj");
+		p->texm = glGetUniformLocation(p->program, "texm");
+		p->sky_subtract = glGetUniformLocation(p->program, "sky_subtract");
+		p->light_floor = glGetUniformLocation(p->program, "light_floor");
+		p->fog = glGetUniformLocation(p->program, "fog");
+		p->fog_color = glGetUniformLocation(p->program, "fog_color");
+		p->alpha_ref = glGetUniformLocation(p->program, "alpha_ref");
+		glUseProgram(p->program);
+		glUniform1i(glGetUniformLocation(p->program, "tex"), 0);
+	}
 }
 #endif
 
@@ -350,6 +410,9 @@ bool gfx_setup() {
 		return false;
 	}
 	shader_prog = program;
+#ifdef PLATFORM_VITA
+	chunk_programs_create();
+#endif
 	glUseProgram(shader_prog);
 	uniform_locations();
 
@@ -412,10 +475,16 @@ void gfx_update_light(float daytime, float rain_strength, float thunder_strength
 
 #ifdef PLATFORM_VITA
 	/* The shader works out the brightness itself, see vita/shaders.h. */
+	const float subtract = (float)daytime_skylight_subtracted(
+		daytime, rain_strength, thunder_strength);
 	glUniform1f(uniform.light_floor, light_lookup[0]);
-	glUniform1f(uniform.sky_subtract,
-				(float)daytime_skylight_subtracted(daytime, rain_strength,
-												   thunder_strength));
+	glUniform1f(uniform.sky_subtract, subtract);
+	if(chunk_state.light_floor != light_lookup[0]
+	   || chunk_state.sky_subtract != subtract) {
+		chunk_state.light_floor = light_lookup[0];
+		chunk_state.sky_subtract = subtract;
+		chunk_state.version++;
+	}
 #else
 	glUniform1fv(uniform.lighting, 256, colors);
 #endif
@@ -560,6 +629,10 @@ void gfx_matrix_projection(mat4 proj, bool is_perspective) {
 	assert(proj);
 	glUniformMatrix4fv(uniform.proj, 1, GL_FALSE,
 					   (float*)proj);
+#ifdef PLATFORM_VITA
+	glm_mat4_copy(proj, chunk_state.proj);
+	chunk_state.version++;
+#endif
 }
 
 /* What depends on the vertex units, set by the calls below and uploaded before
@@ -585,7 +658,70 @@ void gfx_matrix_texture(bool enable, mat4 tex) {
 
 /* An integer vertex is 256 times the size of a float one. The matrices shrink
  * it back; the fog works on the untransformed position, so it grows instead. */
+#ifdef PLATFORM_VITA
+/* Integer vertices are chunks. Their draws take one of the chunk programs, unless
+ * something is set that those leave out. */
+static bool chunk_program_use(void) {
+	if(chunk_programs_off || !chunk_state.texture || !chunk_state.lighting
+	   || chunk_state.tint || chunk_state.modulate)
+		return false;
+	const bool cutout = chunk_state.alpha && !chunk_state.no_holes;
+	struct chunk_program* p = chunk_programs + (chunk_state.fog ? CHUNK_FOG : 0)
+		+ (cutout ? CHUNK_CUTOUT : 0);
+	if(!p->program)
+		return false;
+
+	const bool fresh = p != chunk_program_used;
+	if(fresh) {
+		glUseProgram(p->program);
+		chunk_program_used = p;
+	}
+	if(p->version != chunk_state.version) {
+		p->version = chunk_state.version;
+		glUniformMatrix4fv(p->proj, 1, GL_FALSE, (float*)chunk_state.proj);
+		glUniform1f(p->sky_subtract, chunk_state.sky_subtract);
+		glUniform1f(p->light_floor, chunk_state.light_floor);
+		if(chunk_state.fog)
+			glUniform3f(p->fog_color, chunk_state.fog_color[0],
+						chunk_state.fog_color[1], chunk_state.fog_color[2]);
+		if(cutout)
+			glUniform1f(p->alpha_ref, chunk_state.alpha_ref);
+	}
+	mat4 m;
+	if(fresh || transform.modelview_dirty) {
+		glm_mat4_copy(transform.modelview, m);
+		glm_scale_uni(m, 1.0F / 256.0F);
+		glUniformMatrix4fv(p->mv, 1, GL_FALSE, (float*)m);
+	}
+	if(fresh || transform.texture_dirty) {
+		glm_mat4_copy(transform.texture, m);
+		glm_scale_uni(m, 1.0F / 256.0F);
+		glUniformMatrix4fv(p->texm, 1, GL_FALSE, (float*)m);
+	}
+	if(chunk_state.fog && (fresh || transform.fog_dirty))
+		glUniform3f(p->fog, transform.fog_x * 256.0F, transform.fog_z * 256.0F,
+					1.0F / (0.75F * 256.0F * transform.fog_distance));
+	transform.modelview_dirty = transform.texture_dirty = transform.fog_dirty
+		= false;
+	return true;
+}
+
+void gfx_no_holes(bool enable) {
+	chunk_state.no_holes = enable;
+}
+#endif
+
 void gfx_vertex_units(bool integer) {
+#ifdef PLATFORM_VITA
+	if(integer && chunk_program_use())
+		return;
+	if(chunk_program_used) {
+		chunk_program_used = NULL;
+		glUseProgram(shader_prog);
+		transform.modelview_dirty = transform.texture_dirty = transform.fog_dirty
+			= true;
+	}
+#endif
 	if(integer != transform.integer) {
 		transform.integer = integer;
 		transform.modelview_dirty = transform.texture_dirty
@@ -622,6 +758,12 @@ void gfx_vertex_units(bool integer) {
 void gfx_fog_color(uint8_t r, uint8_t g, uint8_t b) {
 	glUniform3f(uniform.fog_color, r / 255.0F,
 				g / 255.0F, b / 255.0F);
+#ifdef PLATFORM_VITA
+	chunk_state.fog_color[0] = r / 255.0F;
+	chunk_state.fog_color[1] = g / 255.0F;
+	chunk_state.fog_color[2] = b / 255.0F;
+	chunk_state.version++;
+#endif
 }
 
 void gfx_fog_pos(float dx, float dz, float distance) {
@@ -635,6 +777,9 @@ void gfx_fog_pos(float dx, float dz, float distance) {
 
 void gfx_fog(bool enable) {
 	glUniform1i(uniform.enable_fog, enable);
+#ifdef PLATFORM_VITA
+	chunk_state.fog = enable;
+#endif
 }
 
 void gfx_tint(bool enable) {
@@ -709,6 +854,9 @@ void gfx_entity_tint(float r, float g, float b, float amount) {
 	tint_amount_prev = amount;
 	glUniform3f(uniform.tint_color, r, g, b);
 	glUniform1f(uniform.tint_amount, amount);
+#ifdef PLATFORM_VITA
+	chunk_state.tint = amount != 0.0F;
+#endif
 }
 
 // Per-channel emissive MULTIPLY for entity draws (Beta RenderSheep's glColor3f fleece tint:
@@ -729,6 +877,9 @@ void gfx_entity_modulate(float r, float g, float b) {
 		return; // already at this modulate (incl. the common identity reset) -> nothing to upload
 	pr = r; pg = g; pb = b;
 	glUniform3f(uniform.tint_modulate, r, g, b);
+#ifdef PLATFORM_VITA
+	chunk_state.modulate = r != 1.0F || g != 1.0F || b != 1.0F;
+#endif
 }
 
 #ifdef PLATFORM_VITA
@@ -790,14 +941,19 @@ void gfx_blending(enum gfx_blend mode) {
 #define GFX_ALPHA_REF_DEFAULT 0.0625f
 
 void gfx_alpha_test(bool enable) {
-	glUniform1i(uniform.enable_alpha, enable);
-	glUniform1f(uniform.alpha_ref,
-				GFX_ALPHA_REF_DEFAULT);
+	gfx_alpha_test_ref(enable, GFX_ALPHA_REF_DEFAULT);
 }
 
 void gfx_alpha_test_ref(bool enable, float ref) {
 	glUniform1i(uniform.enable_alpha, enable);
 	glUniform1f(uniform.alpha_ref, ref);
+#ifdef PLATFORM_VITA
+	chunk_state.alpha = enable;
+	if(chunk_state.alpha_ref != ref) {
+		chunk_state.alpha_ref = ref;
+		chunk_state.version++;
+	}
+#endif
 }
 
 void gfx_write_buffers(bool color, bool depth, bool depth_test) {
@@ -883,10 +1039,16 @@ void gfx_depth_func(enum depth_func func) {
 
 void gfx_texture(bool enable) {
 	glUniform1i(uniform.enable_texture, enable);
+#ifdef PLATFORM_VITA
+	chunk_state.texture = enable;
+#endif
 }
 
 void gfx_lighting(bool enable) {
 	glUniform1i(uniform.enable_lighting, enable);
+#ifdef PLATFORM_VITA
+	chunk_state.lighting = enable;
+#endif
 }
 
 void gfx_cull_func(enum cull_func func) {

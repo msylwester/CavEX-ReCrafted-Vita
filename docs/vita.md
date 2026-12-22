@@ -93,6 +93,14 @@ graphics.
 The `[time]` line after it splits a frame of the main thread by step, in
 milliseconds. `wait for gpu` is the time until the screen can be updated again.
 
+`[gpu]` is how long the graphics chip needs for one frame, measured once in 90
+frames. Chunks have shaders of their own that give the same picture as the
+general one with less work. With `debug.compare_shaders` set to 1 in
+`config_vita.json` every other ten seconds use the general shader, to compare.
+
+`[stall]` means that the main thread sent no new picture for six seconds, and
+names the step it was in. Standby and the home screen do not cause it.
+
 Three things that only help the Wii's single core are off on the Vita: the main
 thread's pacing sleeps (`experimental.g9_main_pacing_int`, default 0 here), the
 holder records around each lock, and offering more chunks than the mesher can

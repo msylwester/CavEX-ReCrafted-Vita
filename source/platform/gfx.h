@@ -114,6 +114,13 @@ void gfx_fog(bool enable);
 /* PC and Vita: whether the next draw's vertices hold positions and texture
  * coordinates as integers in 1/256 (true) or in blocks and whole textures. */
 void gfx_vertex_units(bool integer);
+#ifdef DISPLAYLIST_COMPACT
+/* The next chunk draws use no texture with see-through pixels, so they can do
+ * without the alpha test even when it is on. */
+void gfx_no_holes(bool enable);
+/* Whether chunks get shaders of their own (the default). */
+void gfx_chunk_programs(bool enable);
+#endif
 // Enable the per-vertex biome tint channel for the chunk render pass. On Wii
 // this switches chunk meshes to the 2-colour-channel format + tint TEV stage;
 // on PC it is a no-op (the shader/displaylist handle the tint per list). Bracket

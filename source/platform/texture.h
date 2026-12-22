@@ -77,6 +77,11 @@ struct tex_gfx {
 	size_t data_bytes;
 	uint8_t lods;
 	bool linear;
+#ifdef PLATFORM_PC
+	/* An atlas only: one bit for each of its 16 x 16 squares that has pixels the
+	 * alpha test drops, row by row. */
+	uint16_t holes[16];
+#endif
 };
 
 extern struct tex_gfx texture_fog;

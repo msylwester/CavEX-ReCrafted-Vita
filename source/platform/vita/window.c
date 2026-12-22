@@ -16,7 +16,9 @@
 
 #include <GLFW/glfw3.h>
 
+#include "../../game/game_state.h"
 #include "../displaylist.h"
+#include "../gfx.h"
 #include "../watchdog.h"
 #include "profile.h"
 #include "vita_keys.h"
@@ -143,6 +145,17 @@ static void frame_log(uint32_t work_us, uint32_t frame_us) {
 		   (unsigned)(vglMemFree(VGL_MEM_VRAM) >> 20),
 		   (unsigned)(vglMemFree(VGL_MEM_RAM) >> 20));
 	vita_profile_print((unsigned)frames);
+	/* config_vita.json, debug.compare_shaders = 1: every other line is with the
+	 * general shader, to see what the shaders for chunks save. */
+	static int compare = -1;
+	static bool general;
+	if(compare < 0)
+		compare = config_read_int(&gstate.config_user, "debug.compare_shaders", 0);
+	if(compare == 1) {
+		printf("[gpu] that was with the %s shader\n", general ? "general" : "chunk");
+		general = !general;
+		gfx_chunk_programs(!general);
+	}
 	frames = late = work_max = 0;
 	work_sum = frame_sum = calls_sum = tris_sum = 0;
 }

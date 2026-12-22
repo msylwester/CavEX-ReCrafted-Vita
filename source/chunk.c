@@ -1263,6 +1263,8 @@ static void chunk_render_lists(struct chunk* c, const uint8_t* order, size_t n,
 							   bool* needs_matrix) {
 	const struct displaylist* member = NULL;
 	size_t first = 0, end = 0;
+	bool holes = false;
+#define USES_HOLES(l) displaylist_batch_uses(l, texture_terrain.holes)
 
 	for(size_t k = 0; k <= n; k++) {
 		const struct displaylist* l = NULL;
@@ -1273,19 +1275,24 @@ static void chunk_render_lists(struct chunk* c, const uint8_t* order, size_t n,
 				continue;
 			if(member && l->first <= end + gap) {
 				end = l->first + l->index;
+				holes = holes || USES_HOLES(l);
 				continue;
 			}
 		}
 		if(member) {
 			check_matrix_set(c, needs_matrix, x, z);
+			gfx_no_holes(!holes);
 			displaylist_batch_render(member, first, end - first);
+			gfx_no_holes(false);
 		}
 		if(l) {
 			member = l;
 			first = l->first;
 			end = first + l->index;
+			holes = USES_HOLES(l);
 		}
 	}
+#undef USES_HOLES
 }
 
 /* The same lists in the same state as chunk_render_group, for both groups. */

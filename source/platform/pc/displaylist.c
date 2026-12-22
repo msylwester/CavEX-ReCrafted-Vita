@@ -945,6 +945,35 @@ static void dl_batch_unref(struct displaylist* l) {
 	free(b);
 }
 
+static void dl_note_squares(struct displaylist* l) {
+	memset(l->squares, 0, sizeof(l->squares));
+	const uint8_t* v = (const uint8_t*)l->data + DL_TEX_OFFSET(true);
+	for(size_t quad = 0; quad + 4 <= l->index; quad += 4) {
+		unsigned s0 = 255, s1 = 0, t0 = 255, t1 = 0;
+		for(size_t k = 0; k < 4; k++, v += DL_STRIDE(true)) {
+			s0 = v[0] < s0 ? v[0] : s0;
+			s1 = v[0] > s1 ? v[0] : s1;
+			t0 = v[1] < t0 ? v[1] : t0;
+			t1 = v[1] > t1 ? v[1] : t1;
+		}
+		/* The far edge belongs to the square before it. */
+		s1 = s1 > s0 ? s1 - 1 : s1;
+		t1 = t1 > t0 ? t1 - 1 : t1;
+		for(unsigned t = t0 / 16; t <= t1 / 16; t++)
+			for(unsigned s = s0 / 16; s <= s1 / 16; s++)
+				l->squares[t] |= 1U << s;
+	}
+}
+
+bool displaylist_batch_uses(const struct displaylist* member,
+							const uint16_t holes[16]) {
+	assert(member && holes);
+	unsigned any = 0;
+	for(size_t k = 0; k < 16; k++)
+		any |= member->squares[k] & holes[k];
+	return any != 0;
+}
+
 bool displaylist_batch(struct displaylist* lists, const bool* has,
 					   const uint8_t* order, size_t n) {
 	size_t vertices = 0;
@@ -980,6 +1009,7 @@ bool displaylist_batch(struct displaylist* lists, const bool* has,
 		l->first = first;
 		l->batch = b;
 		l->finished = true;
+		dl_note_squares(l);
 		if(l->index)
 			glBufferSubData(GL_ARRAY_BUFFER, first * DL_STRIDE(true),
 							l->index * DL_STRIDE(true), l->data);
