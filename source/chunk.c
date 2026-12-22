@@ -960,8 +960,32 @@ void chunk_load_packed_slice(struct chunk* c, unsigned base_y,
 	}
 }
 
+/* Changes that no mesh shows: a liquid that settles or wakes at the same level,
+ * and the age of cactus and reeds. The lava at the bottom of a new world settles
+ * for a long time, dozens of blocks every second, and each used to rebuild its
+ * chunk and the ones beside it. */
+static bool chunk_change_invisible(struct block_data a, struct block_data b) {
+	if(a.sky_light != b.sky_light || a.torch_light != b.torch_light)
+		return false;
+	if(a.type == b.type)
+		return a.metadata == b.metadata || a.type == BLOCK_CACTUS
+			|| a.type == BLOCK_REED;
+	if(a.metadata != b.metadata)
+		return false;
+	return (a.type == BLOCK_LAVA_FLOW && b.type == BLOCK_LAVA_STILL)
+		|| (a.type == BLOCK_LAVA_STILL && b.type == BLOCK_LAVA_FLOW)
+		|| (a.type == BLOCK_WATER_FLOW && b.type == BLOCK_WATER_STILL)
+		|| (a.type == BLOCK_WATER_STILL && b.type == BLOCK_WATER_FLOW);
+}
+
 void chunk_set_block(struct chunk* c, c_coord_t x, c_coord_t y, c_coord_t z,
 					 struct block_data blk) {
+	// Generation 0 is a chunk made just now for this block: it needs a first mesh.
+	if(c->dirty_generation
+	   && chunk_change_invisible(chunk_get_block(c, x, y, z), blk)) {
+		chunk_set_block_raw(c, x, y, z, blk);
+		return;
+	}
 	chunk_set_block_raw(c, x, y, z, blk);
 	chunk_mark_dirty(c);
 	SETTLE(chunk_settle_observe, SET_DIRTY_EDIT, c, NULL, 0, 0, 0, 0);
