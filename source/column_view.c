@@ -619,6 +619,10 @@ struct column_view* column_view_create(struct column_backing* b,
 		for(unsigned page = 0; page < PAGES_PER_PLANE; page++) {
 			unsigned first = page * 256, differences = 0;
 			const uint8_t* base = base_plane(b, p);
+			/* Nearly every page is equal. The packed bytes tell that at once. */
+			if(!memcmp(src[p] + (p ? first / 2 : first),
+					   base + (p ? first / 2 : first), p ? 128 : 256))
+				continue;
 			for(unsigned i = 0; i < 256; i++)
 				differences += read_plane(src[p], p, first + i) != read_plane(base, p, first + i);
 			if(!differences) continue;
