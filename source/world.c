@@ -43,6 +43,10 @@ settle_callback world_settle_observe;
 #include "world.h"
 #include "game/client_spawner.h"
 #include "world_visibility.h"
+#ifdef PLATFORM_VITA
+#include "platform/vita/profile.h"
+#include "platform/watchdog.h"
+#endif
 
 static void world_light_repair_reset(struct world* w);
 static void world_light_repair_mark_cell(struct world* w, w_coord_t x,
@@ -1518,6 +1522,16 @@ static bool world_build_full_section_impl(struct world* w, w_coord_t x, w_coord_
 	bool refresh = !gstate.remote_session && !s->is_far_lod;
 	for(int cy = 0; cy < n_cy; cy++)
 		refresh = refresh && s->column[cy];
+	/* The server sends a whole column again after any change of light in it, many
+	 * times a second near flowing liquids. Only what differs needs a new mesh.
+	 * All eight chunks of a column share one view. */
+	struct column_view_changes changes;
+	bool one_view = refresh;
+	for(int cy = 1; cy < n_cy; cy++)
+		one_view = one_view && s->column[cy]->view == s->column[0]->view;
+	if(!one_view || !column_view_compare(s->column[0]->view,
+										replacement[0]->view, &changes))
+		memset(&changes, 0xFF, sizeof(changes));
 	if(refresh) {
 		for(int cy = 0; cy < n_cy; cy++) {
 			struct chunk* c = s->column[cy];
@@ -1573,6 +1587,8 @@ static bool world_build_full_section_impl(struct world* w, w_coord_t x, w_coord_
 	}
 #endif
 	for(int cy = 0; cy < n_cy; cy++) {
+		if(!(changes.changed & (1u << cy)))
+			continue;
 		chunk_mark_dirty(s->column[cy]);
 		SETTLE(world_settle_observe, SET_DIRTY_INSTALL, s->column[cy], NULL, 0,
 			   0, 0, 0);
@@ -1584,6 +1600,8 @@ static bool world_build_full_section_impl(struct world* w, w_coord_t x, w_coord_
 	static const int nb[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 	for(int n = 0; n < 4; n++)
 		for(int cy = 0; cy < n_cy; cy++) {
+			if(!(changes.side[n] & (1u << cy)))
+				continue;
 			struct chunk* o
 				= world_find_chunk(w, (cx + nb[n][0]) * CHUNK_SIZE,
 								   cy * CHUNK_SIZE, (cz + nb[n][1]) * CHUNK_SIZE);
@@ -2348,8 +2366,18 @@ void world_update_lighting(struct world* w) {
 	// Spend this frame's pop budget: resume an in-flight flood first, then start as many
 	// fresh deferred relights as fit. A single huge flood spans frames (paced, no
 	// freeze); a burst of small relights drains many per frame (no backlog).
+#ifdef PLATFORM_VITA
+	const ptime_t light_start = time_get();
+#endif
 	while(budget > 0) {
 		if(thread_g9_lease_defer()) break;
+#ifdef PLATFORM_VITA
+		/* The whole budget is longer than a frame there. The rest waits for the
+		 * next one, in the same order. */
+		if(work > 0 && gstate.world_loaded
+		   && time_diff_us(light_start, time_get()) >= LIGHTING_CLIENT_US_PER_FRAME)
+			break;
+#endif
 		if(w->light_spill_active) {
 			/* LIGHT-CLIENT-LOSSLESS (fix-r2): a parked frontier moves into
 			 * column repairs a budgeted slice at a time, every entry charged,
@@ -2449,6 +2477,10 @@ void world_update_lighting(struct world* w) {
 		 * The resume call has returned all column locks before sleeping. */
 		size_t slice = (thread_main_pacing_enabled() || thread_g9_lease_active())
 			&& budget > 256 ? 256 : budget;
+#ifdef PLATFORM_VITA
+		if(slice > 128)
+			slice = 128;
+#endif
 		g9_client_light_mark(w, 4, true, 0);
 		struct world_light_pop pop = {.w = w, .seam = true};
 		size_t did = lighting_flood_resume_light(&w->lighting_flood_queue, nether, slice,
@@ -3470,6 +3502,10 @@ static size_t world_build_focus_band(struct world* w, size_t tokens,
 #ifdef PLATFORM_VITA
 #define BUILD_NEAR_RINGS 1
 #define BUILD_MAX_RINGS 12
+#define BUILD_IDLE_FRAMES 8
+/* Copying the blocks of one chunk for the mesher costs the main thread most of a
+ * millisecond, so a full queue is not refilled in one frame. */
+#define BUILD_SENDS_PER_FRAME 3
 
 /* The mesher is the slow part there: a walking player leaves hundreds of chunks
  * waiting, and most of them are marked urgent because a neighbour arrived. In the
@@ -3503,8 +3539,18 @@ static size_t world_build_nearest(struct world* w, size_t tokens,
 		ilist_chunks_next(it);
 	}
 
-	w->build_focus_radius = BUILD_MAX_RINGS;
-	tokens = world_build_focus_pass(w, tokens, allow_far, false);
+	/* Looking at every resident chunk takes a millisecond or two. Once that finds
+	 * nothing to send, the chunks out of view can wait a few frames. */
+	static unsigned idle_frames;
+	if(tokens > 0 && idle_frames == 0) {
+		const size_t before = tokens;
+		w->build_focus_radius = BUILD_MAX_RINGS;
+		tokens = world_build_focus_pass(w, tokens, allow_far, false);
+		if(tokens == before)
+			idle_frames = BUILD_IDLE_FRAMES;
+	} else if(idle_frames > 0) {
+		idle_frames--;
+	}
 
 	w->build_focus_first_mesh = first_mesh;
 	w->build_focus_cx = cx;
@@ -3538,8 +3584,11 @@ size_t world_build_chunks(struct world* w, size_t tokens, bool allow_far) {
 	tokens -= refused;
 	if(tokens == 0)
 		return refused;
-	if(!w->build_focus_first_mesh)
-		return world_build_nearest(w, tokens, allow_far) + refused;
+	if(!w->build_focus_first_mesh) {
+		const size_t now
+			= tokens < BUILD_SENDS_PER_FRAME ? tokens : BUILD_SENDS_PER_FRAME;
+		return world_build_nearest(w, now, allow_far) + (tokens - now) + refused;
+	}
 #else
 	const size_t refused = 0;
 #endif
@@ -3807,6 +3856,26 @@ void world_render_completed(struct world* w, bool new_render) {
 	}
 }
 
+#ifdef DISPLAYLIST_COMPACT
+/* The visible chunks with water or ice, from the solid pass for the two passes
+ * that draw them. There are few, and walking the whole list again costs a cache
+ * miss or two for each chunk. */
+#define BLENDED_MAX 1024
+static struct chunk* s_blended[BLENDED_MAX];
+static size_t s_blended_count;
+static const struct world* s_blended_world; /* NULL: too many, or no list */
+
+/* The same for leaves and plants. The GPU leaves out what is hidden behind a
+ * surface, but not behind texels that a shader may still discard. So all solid
+ * parts go first, and most of what is behind them costs nothing. */
+static struct chunk* s_cutout[BLENDED_MAX];
+static bool s_cutout_mixed; /* for comparison: each chunk's parts together */
+
+void world_render_mix_cutouts(bool enable) {
+	s_cutout_mixed = enable;
+}
+#endif
+
 static size_t world_render_list(struct world* w, struct camera* c,
 	const struct world_render_view* result, bool pass) {
 	assert(w && c);
@@ -3839,6 +3908,11 @@ static size_t world_render_list(struct world* w, struct camera* c,
 		gfx_alpha_test(true);
 
 		ilist_chunks_it(it, w->render);
+#ifdef DISPLAYLIST_COMPACT
+		s_blended_count = 0;
+		s_blended_world = result ? NULL : w;
+		size_t cutout_count = 0;
+#endif
 
 		while(result ? steps < result->count : !ilist_chunks_end_p(it)) {
 			if(++steps > cap) {
@@ -3849,11 +3923,30 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			struct chunk* chunk = result ? result->chunks[steps - 1] : ilist_chunks_ref(it);
 			if(result) chunk_pre_render(chunk, c->view,
 				!FOG_DIST_LESS(chunk, c->x, c->z, FOG_DIST_NO_EFFECT));
+#ifdef DISPLAYLIST_COMPACT
+			if(cutout_count < BLENDED_MAX && !s_cutout_mixed) {
+				chunk_render_part(chunk, CHUNK_PART_SOLID, c->x, c->y, c->z);
+				if(chunk_has_cutouts(chunk))
+					s_cutout[cutout_count++] = chunk;
+			} else
+#endif
 			chunk_render(chunk, false, c->x, c->y, c->z);
+#ifdef DISPLAYLIST_COMPACT
+			if(chunk_has_blended(chunk)) {
+				if(s_blended_count < BLENDED_MAX)
+					s_blended[s_blended_count++] = chunk;
+				else
+					s_blended_world = NULL;
+			}
+#endif
 			thread_main_pacing_checkpoint_at(THREAD_PACING_RENDER);
 			in_view++;
 			if(!result) ilist_chunks_next(it);
 		}
+#ifdef DISPLAYLIST_COMPACT
+		for(size_t k = 0; k < cutout_count; k++)
+			chunk_render_part(s_cutout[k], CHUNK_PART_CUTOUT, c->x, c->y, c->z);
+#endif
 	} else {
 		gfx_alpha_test(false);
 		gfx_blending(MODE_BLEND);
@@ -3863,8 +3956,14 @@ static size_t world_render_list(struct world* w, struct camera* c,
 		/* Beta RenderEngine.updateDynamicTextures updates fixed atlas cells
 		 * at 20 Hz. Clock-driven strip offsets would select stale baked art. */
 		glm_mat4_identity(matrix_anim);
+#ifdef PLATFORM_VITA
+		vita_profile_section(VITA_PROFILE_TEXTURES);
+#endif
 		portal_fx_anim_prepare(0);
 		dynamic_fx_anim_prepare();
+#ifdef PLATFORM_VITA
+		vita_profile_section(VITA_PROFILE_DRAW + WDB_WORLD_T);
+#endif
 		gfx_matrix_texture(true, matrix_anim);
 		gfx_bind_texture(&texture_anim);
 
@@ -3872,6 +3971,13 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			if(t_pass == 1)
 				gfx_write_buffers(true, false, true);
 
+#ifdef DISPLAYLIST_COMPACT
+			if(!result && s_blended_world == w) {
+				for(size_t k = 0; k < s_blended_count; k++)
+					chunk_render(s_blended[k], true, c->x, c->y, c->z);
+				continue;
+			}
+#endif
 			steps = 0;
 			ilist_chunks_it(it, w->render);
 			while(result ? steps < result->count : !ilist_chunks_end_p(it)) {
@@ -3890,6 +3996,9 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			}
 		}
 
+#ifdef DISPLAYLIST_COMPACT
+		s_blended_world = NULL; /* good for this frame only */
+#endif
 		gfx_matrix_texture(false, NULL);
 		gfx_write_buffers(true, true, true);
 	}

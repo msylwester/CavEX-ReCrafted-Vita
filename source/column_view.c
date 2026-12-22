@@ -359,6 +359,41 @@ bool column_view_content_matches(struct column_view* v, const uint8_t* heightmap
 static bool view_obsolete(struct column_view* v) {
 	return v->presentation_epoch != __atomic_load_n(&s_presentation_epoch, __ATOMIC_ACQUIRE);
 }
+static void note_change(struct column_view_changes* out, unsigned index) {
+	const unsigned y = index % 128, z = index / 128 % 16, x = index / 2048;
+	/* Light and shapes at a chunk's edge come from one cell further. */
+	const uint8_t cys = (uint8_t)(1u << (y ? y - 1 : 0) / 16 | 1u << y / 16
+		| 1u << (y < 127 ? y + 1 : y) / 16);
+	out->changed |= cys;
+	if(x == 0) out->side[0] |= cys;
+	if(x == 15) out->side[1] |= cys;
+	if(z == 0) out->side[2] |= cys;
+	if(z == 15) out->side[3] |= cys;
+}
+bool column_view_compare(struct column_view* before, struct column_view* after,
+	struct column_view_changes* out) {
+	memset(out, 0, sizeof(*out));
+	if(!before || !after || before->backing != after->backing) return false;
+	thread_stripe_lock(before->backing->mutex);
+	const bool comparable = !view_obsolete(before) && !view_obsolete(after);
+	for(unsigned page = 0; comparable && page < COLUMN_VIEW_PAGES; page++) {
+		/* Neither differs from the server's column here. */
+		if(!before->private_data && !after->private_data
+		   && !before->pages[page] && !after->pages[page]) continue;
+		const unsigned plane = page / PAGES_PER_PLANE;
+		const unsigned first = page % PAGES_PER_PLANE * 256;
+		for(unsigned i = first; i < first + 256; i++) {
+			const uint8_t a = view_read(before, plane, i);
+			const uint8_t b = view_read(after, plane, i);
+			if(a == b) continue;
+			/* 8 and 9 are flowing and still water, 10 and 11 lava. */
+			if(plane == COLUMN_IDS && (a ^ b) == 1 && a >= 8 && a <= 11) continue;
+			note_change(out, i);
+		}
+	}
+	thread_stripe_unlock(before->backing->mutex);
+	return comparable;
+}
 static bool preserve_page(struct column_view* v, unsigned page) {
 	if(view_obsolete(v)) return true;
 	if(v->private_data || v->pages[page]) return true;
@@ -584,6 +619,10 @@ struct column_view* column_view_create(struct column_backing* b,
 		for(unsigned page = 0; page < PAGES_PER_PLANE; page++) {
 			unsigned first = page * 256, differences = 0;
 			const uint8_t* base = base_plane(b, p);
+			/* Nearly every page is equal. The packed bytes tell that at once. */
+			if(!memcmp(src[p] + (p ? first / 2 : first),
+					   base + (p ? first / 2 : first), p ? 128 : 256))
+				continue;
 			for(unsigned i = 0; i < 256; i++)
 				differences += read_plane(src[p], p, first + i) != read_plane(base, p, first + i);
 			if(!differences) continue;
@@ -652,6 +691,40 @@ struct block_data column_view_get_locked(struct column_view* v, unsigned index) 
 	result.sky_light = view_read(v, COLUMN_SKY, index);
 	result.torch_light = view_read(v, COLUMN_TORCH, index);
 	return result;
+}
+/* One plane of a run: a whole byte per cell in block ids and preserved pages,
+ * half a byte in the other planes. */
+struct plane_run {
+	const uint8_t* data;
+	unsigned first;
+	bool packed;
+};
+static struct plane_run plane_run(struct column_view* v, unsigned plane, unsigned index) {
+	if(v->private_data)
+		return (struct plane_run) {private_plane(v, plane), index, plane != 0};
+	unsigned entry = v->pages[plane * PAGES_PER_PLANE + index / 256];
+	if(entry)
+		return (struct plane_run) {pool_data(entry), index % 256, false};
+	return (struct plane_run) {base_plane(v->backing, plane), index, plane != 0};
+}
+static uint8_t plane_run_read(const struct plane_run* run, unsigned i) {
+	return read_plane(run->data, run->packed, run->first + i);
+}
+void column_view_get_run_locked(struct column_view* v, unsigned index,
+	unsigned count, struct block_data* out, size_t stride) {
+	assert(count > 0 && index + count <= CELLS
+		   && index / 128 == (index + count - 1) / 128);
+	const struct plane_run ids = plane_run(v, COLUMN_IDS, index);
+	const struct plane_run meta = plane_run(v, COLUMN_META, index);
+	const struct plane_run sky = plane_run(v, COLUMN_SKY, index);
+	const struct plane_run torch = plane_run(v, COLUMN_TORCH, index);
+	for(unsigned i = 0; i < count; i++, out += stride) {
+		memset(out, 0, sizeof(*out));
+		out->type = plane_run_read(&ids, i);
+		out->metadata = plane_run_read(&meta, i);
+		out->sky_light = plane_run_read(&sky, i);
+		out->torch_light = plane_run_read(&torch, i);
+	}
 }
 struct block_data column_view_get(struct column_view* v, unsigned index) {
 	thread_stripe_lock(v->backing->mutex);

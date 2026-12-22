@@ -945,52 +945,148 @@ static void dl_batch_unref(struct displaylist* l) {
 	free(b);
 }
 
+/* The atlas cells that one quad uses. False: none of them is in holes. */
+static bool dl_quad_cells(const uint8_t* vertex, const uint16_t holes[15],
+						  uint16_t cells[15]) {
+	const uint8_t* v = vertex + DL_TEX_OFFSET(true);
+	unsigned s0 = 255, s1 = 0, t0 = 255, t1 = 0;
+	for(size_t k = 0; k < 4; k++, v += DL_STRIDE(true)) {
+		s0 = v[0] < s0 ? v[0] : s0;
+		s1 = v[0] > s1 ? v[0] : s1;
+		t0 = v[1] < t0 ? v[1] : t0;
+		t1 = v[1] > t1 ? v[1] : t1;
+	}
+	/* The far edge belongs to the cell before it. */
+	s1 = s1 > s0 ? s1 - 1 : s1;
+	t1 = t1 > t0 ? t1 - 1 : t1;
+	const unsigned columns = (2U << TEX_HOLES_CELL(s1)) - (1U << TEX_HOLES_CELL(s0));
+	unsigned any = 0;
+	for(unsigned t = TEX_HOLES_CELL(t0); t <= TEX_HOLES_CELL(t1); t++)
+		any |= holes[t] & columns;
+	if(any)
+		return true;
+	for(unsigned t = TEX_HOLES_CELL(t0); t <= TEX_HOLES_CELL(t1); t++)
+		cells[t] |= columns;
+	return false;
+}
+
+/* Copies the quads without see-through texels to `solid` and the others to `cut`,
+ * each in their order, and returns how many vertices went to `cut`. */
+static size_t dl_split(struct displaylist* l, const uint16_t holes[15],
+					   uint8_t* solid, uint8_t* cut) {
+	const size_t quad = 4 * DL_STRIDE(true);
+	const uint8_t* v = l->data;
+	size_t cut_count = 0;
+	memset(l->cells, 0, sizeof(l->cells));
+	for(size_t k = 0; k + 4 <= l->index; k += 4, v += quad) {
+		if(dl_quad_cells(v, holes, l->cells)) {
+			memcpy(cut, v, quad);
+			cut += quad;
+			cut_count += 4;
+		} else {
+			memcpy(solid, v, quad);
+			solid += quad;
+		}
+	}
+	return cut_count;
+}
+
+/* How many vertices dl_split will give to `cut`. */
+static size_t dl_count_cut(const struct displaylist* l,
+						   const uint16_t holes[15]) {
+	uint16_t cells[15];
+	const uint8_t* v = l->data;
+	size_t n = 0;
+	for(size_t k = 0; k + 4 <= l->index; k += 4, v += 4 * DL_STRIDE(true))
+		n += dl_quad_cells(v, holes, cells) ? 4 : 0;
+	return n;
+}
+
+bool displaylist_batch_uses(const struct displaylist* member,
+							const uint16_t holes[15]) {
+	assert(member && holes);
+	unsigned any = 0;
+	for(size_t k = 0; k < 15; k++)
+		any |= member->cells[k] & holes[k];
+	return any != 0;
+}
+
 bool displaylist_batch(struct displaylist* lists, const bool* has,
-					   const uint8_t* order, size_t n) {
-	size_t vertices = 0;
+					   const uint8_t* order, size_t n, size_t split,
+					   const uint16_t holes[15]) {
+	size_t vertices = 0, cut = 0;
 	uint32_t members = 0;
 	for(size_t k = 0; k < n; k++) {
 		struct displaylist* l = lists + order[k];
 		if(!has[order[k]]) continue;
 		if(l->batch) return true; /* a mesh is uploaded as a whole */
 		if(!l->data || l->truncated) continue;
+		l->index -= l->index % 4;
+		l->cut_count = k < split ? dl_count_cut(l, holes) : 0;
 		vertices += l->index;
+		if(k < split) cut += l->index - l->cut_count; /* they go after these */
 		members++;
 	}
 	if(!vertices) return false;
 
+	const size_t stride = DL_STRIDE(true);
 	struct displaylist_batch* b = malloc(sizeof(*b));
-	if(!b) return false;
+	uint8_t* data = malloc(vertices * stride);
+	if(!b || !data) {
+		free(b);
+		free(data);
+		return false;
+	}
+	/* Solid parts, cut parts, the lists that are not split. */
+	size_t first = 0, rest = cut;
+	for(size_t k = 0; k < n && k < split; k++) {
+		const struct displaylist* l = lists + order[k];
+		if(has[order[k]] && l->data && !l->truncated) rest += l->cut_count;
+	}
+	for(size_t k = 0; k < n; k++) {
+		struct displaylist* l = lists + order[k];
+		if(!has[order[k]] || !l->data || l->truncated) continue;
+		if(k < split) {
+			l->first = first;
+			l->cut_first = cut;
+			dl_split(l, holes, data + first * stride, data + cut * stride);
+			first += l->index - l->cut_count;
+			cut += l->cut_count;
+		} else {
+			l->first = rest;
+			memcpy(data + rest * stride, l->data, l->index * stride);
+			static const uint16_t no_holes[15];
+			memset(l->cells, 0, sizeof(l->cells));
+			for(size_t q = 0; q < l->index; q += 4)
+				dl_quad_cells(data + (rest + q) * stride, no_holes, l->cells);
+			rest += l->index;
+		}
+	}
 	b->refs = members;
+	b->bytes = vertices * stride;
 	glGenBuffers(1, &b->vbo);
 	glBindBuffer(GL_ARRAY_BUFFER, b->vbo);
-	b->bytes = vertices * DL_STRIDE(true);
-	glBufferData(GL_ARRAY_BUFFER, b->bytes, NULL, GL_STATIC_DRAW);
-	if(glGetError() == GL_OUT_OF_MEMORY) {
-		glBindBuffer(GL_ARRAY_BUFFER, 0);
+	glBufferData(GL_ARRAY_BUFFER, b->bytes, data, GL_STATIC_DRAW);
+	free(data);
+	const bool failed = glGetError() == GL_OUT_OF_MEMORY;
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+	if(failed) {
 		glDeleteBuffers(1, &b->vbo);
 		free(b);
 		return false;
 	}
 	s_batch_bytes += b->bytes;
-	size_t first = 0;
 	for(size_t k = 0; k < n; k++) {
 		struct displaylist* l = lists + order[k];
 		if(!has[order[k]] || !l->data || l->truncated) continue;
-		l->first = first;
 		l->batch = b;
 		l->finished = true;
-		if(l->index)
-			glBufferSubData(GL_ARRAY_BUFFER, first * DL_STRIDE(true),
-							l->index * DL_STRIDE(true), l->data);
-		first += l->index;
 		/* The buffer has the vertices now; nothing reads this copy again. */
 		if(!l->block_owned) {
 			free(l->data);
 			l->data = NULL;
 		}
 	}
-	glBindBuffer(GL_ARRAY_BUFFER, 0);
 	return true;
 }
 

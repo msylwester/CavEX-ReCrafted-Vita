@@ -43,6 +43,10 @@ static void log_write(const char* text, size_t length) {
 		sceIoWrite(s_log, text, length);
 }
 
+void vita_log_direct(const char* text) {
+	log_write(text, strlen(text));
+}
+
 /* Rewrite z, t (32 bits here) and j (64 bits) to what libc understands.
  * Returns `format` itself when nothing changes, or NULL when out of memory;
  * any other result is for the caller to free. */

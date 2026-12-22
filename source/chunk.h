@@ -277,6 +277,18 @@ void chunk_mesh_release(struct chunk* c);
 #ifdef DISPLAYLIST_COMPACT
 /* Move the installed mesh to its GL buffer (see displaylist_batch). */
 bool chunk_mesh_upload(struct chunk* c);
+/* Whether the installed mesh has anything for the water pass. */
+bool chunk_has_blended(const struct chunk* c);
+/* Whether it has anything with see-through texels for the first pass. */
+bool chunk_has_cutouts(const struct chunk* c);
+enum chunk_part {
+	CHUNK_PART_SOLID = 1,
+	CHUNK_PART_CUTOUT = 2,
+	CHUNK_PART_BLENDED = 4,
+};
+/* chunk_render(c, false) draws the solid and the cutout part. */
+void chunk_render_part(struct chunk* c, enum chunk_part part, float x, float y,
+					   float z);
 #endif
 void chunk_init(struct chunk* c, struct world* world, w_coord_t x, w_coord_t y,
 				w_coord_t z);

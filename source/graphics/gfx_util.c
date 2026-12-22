@@ -273,6 +273,42 @@ void gutil_clouds_owned(mat4 view_matrix, float brightness, const struct camera*
 		{{{0, 0, 0}, {0, 1, 0}, {0, 1, 1}, {0, 0, 1}}, 5, -1, 0}, // -X (left)
 	};
 
+#ifdef GFX_QUAD_MESH
+	/* The same faces as below in one draw per pass. They change only when the
+	 * camera or the clouds have moved by a cell, or with the daylight. */
+	static struct gfx_quad_mesh mesh;
+	static uint8_t mesh_op[sizeof(op)], mesh_shade[sizeof(shade)];
+	static bool mesh_made;
+	if(!mesh_made || memcmp(mesh_op, op, sizeof(op))
+	   || memcmp(mesh_shade, shade, sizeof(shade))) {
+		struct gfx_quad_vertex* v
+			= malloc(CLOUD_GRID * CLOUD_GRID * 6 * 4 * sizeof(*v));
+		size_t n = 0;
+		for(int y = -16; v && y <= 16; y++)
+			for(int x = -16; x <= 16; x++)
+				for(int f = 0; CLOUD_OP(x, y) && f < 6; f++) {
+					if(FACES[f].dx != 8
+					   && CLOUD_OP(x + FACES[f].dx, y + FACES[f].dy))
+						continue;
+					uint8_t s = shade[FACES[f].shade];
+					for(int i = 0; i < 4; i++)
+						v[n++] = (struct gfx_quad_vertex) {
+							{(x + FACES[f].v[i][0]) * 12, FACES[f].v[i][1] * 4,
+							 (y + FACES[f].v[i][2]) * 12},
+							{s, s, s, 0xBF}};
+				}
+		if(v) {
+			gfx_quad_mesh_set(&mesh, v, n);
+			free(v);
+			memcpy(mesh_op, op, sizeof(op));
+			memcpy(mesh_shade, shade, sizeof(shade));
+			mesh_made = true;
+		}
+	}
+	gfx_quad_mesh_draw(&mesh);
+	gfx_write_buffers(true, false, true);
+	gfx_quad_mesh_draw(&mesh);
+#else
 	for(int k = 0; k < 2; k++) {
 		if(k == 1)
 			gfx_write_buffers(true, false, true);
@@ -313,6 +349,7 @@ void gutil_clouds_owned(mat4 view_matrix, float brightness, const struct camera*
 			}
 		}
 	}
+#endif
 	#undef CLOUD_OP
 	#undef CLOUD_GRID
 

@@ -5,17 +5,19 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <psp2/ctrl.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/touch.h>
-#include <malloc.h>
 #include <vitaGL.h>
 
 #include <GLFW/glfw3.h>
 
+#include "../../game/game_state.h"
 #include "../displaylist.h"
+#include "../gfx.h"
 #include "../watchdog.h"
 #include "profile.h"
 #include "vita_keys.h"
@@ -78,6 +80,7 @@ GLFWwindow* glfwCreateWindow(int width, int height, const char* title,
 	s_window.width = width;
 	s_window.height = height;
 	s_window.cursor_mode = GLFW_CURSOR_NORMAL;
+	vita_profile_watch();
 	return &s_window;
 }
 
@@ -119,6 +122,7 @@ static void frame_log(uint32_t work_us, uint32_t frame_us) {
 	static uint64_t work_sum, frame_sum, calls_sum, tris_sum;
 	uint32_t calls, tris;
 	displaylist_frame_counters_get(&calls, &tris);
+	vita_profile_frame(work_us);
 	frames++;
 	late += frame_us > 17500;
 	work_sum += work_us;
@@ -129,18 +133,40 @@ static void frame_log(uint32_t work_us, uint32_t frame_us) {
 		work_max = work_us;
 	if(frame_sum < FRAME_LOG_US)
 		return;
+	/* A late frame often still makes it, because a finished one is waiting. These
+	 * are the refreshes that showed the same picture again. */
+	const int repeated = (int)(frame_sum * 59.94 / 1e6 + 0.5) - (int)frames;
 
-	struct mallinfo heap = mallinfo();
-	printf("[frames] %.1f fps, %u of %u late, cpu %.1f ms (max %.1f), "
-		   "%u chunk draws, %u triangles, heap %d MB, meshes %u MB, gpu memory free %u + %u "
-		   "MB\n",
-		   frames * 1e6 / frame_sum, (unsigned)late, (unsigned)frames,
-		   work_sum / 1e3 / frames, work_max / 1e3,
-		   (unsigned)(calls_sum / frames), (unsigned)(tris_sum / frames),
-		   heap.uordblks >> 20, (unsigned)(displaylist_batch_bytes() >> 20),
-		   (unsigned)(vglMemFree(VGL_MEM_VRAM) >> 20),
-		   (unsigned)(vglMemFree(VGL_MEM_RAM) >> 20));
+	vita_profile_report(
+		"[frames] %.1f fps, %d pictures shown twice, %u of %u late, cpu %.1f ms "
+		"(max %.1f), %u chunk draws, %u triangles, meshes %u MB, gpu memory free "
+		"%u + %u MB\n",
+		frames * 1e6 / frame_sum, repeated > 0 ? repeated : 0, (unsigned)late,
+		(unsigned)frames, work_sum / 1e3 / frames, work_max / 1e3,
+		(unsigned)(calls_sum / frames), (unsigned)(tris_sum / frames),
+		(unsigned)(displaylist_batch_bytes() >> 20),
+		(unsigned)(vglMemFree(VGL_MEM_VRAM) >> 20),
+		(unsigned)(vglMemFree(VGL_MEM_RAM) >> 20));
 	vita_profile_print((unsigned)frames);
+	/* config_vita.json, debug.compare_shaders = 1: every other line is with the
+	 * general shader, to see what the fast ones save. */
+	static int compare = -1;
+	static bool general;
+	if(compare < 0)
+		compare = config_read_int(&gstate.config_user, "debug.compare_shaders", 0);
+	if(compare == 2) {
+		static bool mixed;
+		vita_profile_report("[gpu] that was with leaves %s\n",
+							mixed ? "in each chunk" : "after everything solid");
+		mixed = !mixed;
+		world_render_mix_cutouts(mixed);
+	}
+	if(compare == 1) {
+		vita_profile_report("[gpu] that was with the %s shader\n", general ? "general" : "fast");
+		general = !general;
+		gfx_fast_programs(!general);
+	}
+	vita_profile_report_end();
 	frames = late = work_max = 0;
 	work_sum = frame_sum = calls_sum = tris_sum = 0;
 }
@@ -150,7 +176,9 @@ void glfwSwapBuffers(GLFWwindow* window) {
 	(void)window;
 	uint64_t before = sceKernelGetProcessTimeWide();
 	vita_profile_section(VITA_PROFILE_SWAP);
+	vita_profile_before_swap();
 	vglSwapBuffers(GL_FALSE);
+	vita_profile_after_swap();
 	vita_profile_section(WDM_IDLE);
 	uint64_t after = sceKernelGetProcessTimeWide();
 	if(last)
@@ -225,6 +253,17 @@ void glfwPollEvents(void) {
 		s_touch_x = s_touch_y = -1.0;
 	}
 	s_touching = down;
+
+	/* The console counts the seconds to its dimmed screen and to standby from
+	 * the last button. Tell it about every kind of input, once a second. */
+	static uint64_t last_tick;
+	const bool active = down || pad.buttons || abs(pad.lx - STICK_CENTER) > 40
+		|| abs(pad.ly - STICK_CENTER) > 40 || abs(pad.rx - STICK_CENTER) > 40
+		|| abs(pad.ry - STICK_CENTER) > 40;
+	if(active && now - last_tick > 1000000) {
+		sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
+		last_tick = now;
+	}
 }
 
 int glfwGetKey(GLFWwindow* window, int key) {

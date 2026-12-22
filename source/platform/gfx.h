@@ -111,9 +111,19 @@ void gfx_mode_gui_viewport(int width, int height);
 void gfx_fog_color(uint8_t r, uint8_t g, uint8_t b);
 void gfx_fog_pos(float dx, float dz, float distance);
 void gfx_fog(bool enable);
+/* Fog for a camera in a liquid: 1 - exp(-density * distance in blocks) in place of
+ * the linear one. 0 turns it off. False when the platform does not have it. */
+bool gfx_fog_liquid(float density);
 /* PC and Vita: whether the next draw's vertices hold positions and texture
  * coordinates as integers in 1/256 (true) or in blocks and whole textures. */
 void gfx_vertex_units(bool integer);
+#ifdef DISPLAYLIST_COMPACT
+/* The next chunk draws use no texture with see-through pixels, so they can do
+ * without the alpha test even when it is on. */
+void gfx_no_holes(bool enable);
+/* Whether the shaders without switches are used (the default). */
+void gfx_fast_programs(bool enable);
+#endif
 // Enable the per-vertex biome tint channel for the chunk render pass. On Wii
 // this switches chunk meshes to the 2-colour-channel format + tint TEV stage;
 // on PC it is a no-op (the shader/displaylist handle the tint per list). Bracket
@@ -193,6 +203,22 @@ void gfx_draw_lines(size_t vertex_count, const int16_t* vertices,
 					const uint8_t* colors);
 void gfx_draw_quads(size_t vertex_count, const int16_t* vertices,
 					const uint8_t* colors, const uint16_t* texcoords);
+#ifdef PLATFORM_VITA
+/* A draw call costs several microseconds there. One set of coloured quads
+ * without a texture, kept on the GPU between frames. */
+#define GFX_QUAD_MESH
+struct gfx_quad_vertex {
+	float pos[3];
+	uint8_t color[4];
+};
+struct gfx_quad_mesh {
+	unsigned buffer;
+	size_t vertices;
+};
+void gfx_quad_mesh_set(struct gfx_quad_mesh* mesh,
+					   const struct gfx_quad_vertex* vertices, size_t count);
+void gfx_quad_mesh_draw(const struct gfx_quad_mesh* mesh);
+#endif
 void gfx_draw_quads_flt(size_t vertex_count, const float* vertices,
 						const uint8_t* colors, const float* texcoords);
 /* SPLITMENU-PERF, test-profile builds only (CW_TEST_PROFILES=1; not defined

@@ -77,6 +77,13 @@ struct tex_gfx {
 	size_t data_bytes;
 	uint8_t lods;
 	bool linear;
+#ifdef PLATFORM_PC
+	/* The block atlas only: one bit for each of its cells that has see-through
+	 * pixels, row by row. A cell takes 18/256 of the atlas: its texture from 3
+	 * to 18 (TEX_OFFSET) and a border around that. */
+#define TEX_HOLES_CELL(coord) ((coord) < 2 ? 0 : ((coord) - 2) / 18)
+	uint16_t holes[15];
+#endif
 };
 
 extern struct tex_gfx texture_fog;

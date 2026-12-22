@@ -67,11 +67,46 @@ static ma_device s_pc_dev;
 static bool s_pc_dev_open = false;
 
 /* S3: the ONE dedicated streaming-music voice, mixed into the SAME device
-   callback under the SAME lock -- reusing struct pc_voice rather than
-   opening a second ma_device keeps sound-fx and music on one physical
-   stream (matches the Wii backend's one-AESND_Init rule) and needs no new
-   mixing code, just one more entry in the loop below. */
-static struct pc_voice s_pc_music;
+   callback under the SAME lock. The decoder hands over short chunks (about 0.1
+   to 0.2 s), and only between two frames of the game, so several wait here and
+   the callback goes from one to the next by itself. With a single chunk the
+   music stopped after each one until the next frame, which was audible. */
+#define PC_MUSIC_CHUNKS 8
+#define PC_MUSIC_CHUNK_FRAMES 4096
+static struct {
+	int16_t pcm[PC_MUSIC_CHUNKS][PC_MUSIC_CHUNK_FRAMES];
+	uint32_t frames[PC_MUSIC_CHUNKS];
+	double step[PC_MUSIC_CHUNKS]; /* source frames per output frame */
+	unsigned head, count;		  /* the chunk that plays, and how many wait */
+	double cursor;				  /* in the chunk that plays */
+	float gain;
+} s_pc_music;
+
+/* The next output sample; false when nothing is left. Lock held. */
+static bool pc_music_sample(float* out) {
+	while(s_pc_music.count > 0
+		  && s_pc_music.cursor >= (double)s_pc_music.frames[s_pc_music.head]) {
+		s_pc_music.cursor -= (double)s_pc_music.frames[s_pc_music.head];
+		s_pc_music.head = (s_pc_music.head + 1) % PC_MUSIC_CHUNKS;
+		s_pc_music.count--;
+	}
+	if(s_pc_music.count == 0) {
+		s_pc_music.cursor = 0.0;
+		return false;
+	}
+	const unsigned h = s_pc_music.head;
+	const uint32_t i0 = (uint32_t)s_pc_music.cursor;
+	const float frac = (float)(s_pc_music.cursor - (double)i0);
+	const float s0 = (float)s_pc_music.pcm[h][i0];
+	float s1 = 0.0F; /* the last chunk fades to silence */
+	if(i0 + 1 < s_pc_music.frames[h])
+		s1 = (float)s_pc_music.pcm[h][i0 + 1];
+	else if(s_pc_music.count > 1)
+		s1 = (float)s_pc_music.pcm[(h + 1) % PC_MUSIC_CHUNKS][0];
+	*out = (s0 + (s1 - s0) * frac) * (1.0F / 32768.0F) * s_pc_music.gain;
+	s_pc_music.cursor += s_pc_music.step[h];
+	return true;
+}
 
 static void pc_audio_callback(ma_device* dev, void* out, const void* in,
 							  ma_uint32 frame_count) {
@@ -101,26 +136,10 @@ static void pc_audio_callback(ma_device* dev, void* out, const void* in,
 			v->cursor += v->step;
 		}
 	}
-	{
-		struct pc_voice* v = &s_pc_music;
-		if(v->playing) {
-			for(ma_uint32 f = 0; f < frame_count; f++) {
-				if(v->cursor >= (double)v->frames - 1.0) {
-					v->playing = false; /* audio_music_update's poll flips
-										   audio_backend_music_playing() false
-										   the instant it observes this */
-					break;
-				}
-				uint32_t i0 = (uint32_t)v->cursor;
-				float frac = (float)(v->cursor - (double)i0);
-				float s0 = (float)v->pcm[i0];
-				float s1 = (float)v->pcm[i0 + 1];
-				float smp = (s0 + (s1 - s0) * frac) * (1.0F / 32768.0F);
-				dst[2 * f] += smp * v->l;
-				dst[2 * f + 1] += smp * v->r;
-				v->cursor += v->step;
-			}
-		}
+	float music;
+	for(ma_uint32 f = 0; f < frame_count && pc_music_sample(&music); f++) {
+		dst[2 * f] += music;
+		dst[2 * f + 1] += music;
 	}
 	pthread_mutex_unlock(&s_pc_lock);
 
@@ -205,62 +224,67 @@ static void audio_backend_stop_all(void) {
 }
 
 /* ===== S3 streaming-music voice ========================================
-   Same struct/lock as the one-shot pool, mixed by the SAME callback above.
-   Unlike Wii's poll-and-restart model, this is genuinely gapless: the
-   real-time device callback reads `s_pc_music` under the mixer lock on
-   every period, so handing it a fresh chunk any time before the current
-   one's cursor reaches its end never produces a silent gap -- there is no
-   "deadline poll slop" here the way there is on the AESND path. */
+   Same lock as the one-shot pool, mixed by the SAME callback above. As on the
+   Wii, "playing" means that no further chunk fits, and "drained" that all of
+   them have been heard. Main thread only. */
 static void audio_backend_music_start(const int16_t* pcm, uint32_t frames,
 									  float rate_hz, float gain) {
 	if(!s_pc_dev_open || !(rate_hz > 0.0F) || frames == 0 || !pcm)
 		return;
+	if(frames > PC_MUSIC_CHUNK_FRAMES)
+		frames = PC_MUSIC_CHUNK_FRAMES;
 	pthread_mutex_lock(&s_pc_lock);
-	s_pc_music.pcm = pcm;
-	s_pc_music.frames = frames;
-	s_pc_music.cursor = 0.0;
-	s_pc_music.step = (double)rate_hz / (double)PC_AUDIO_OUT_RATE;
-	s_pc_music.l = gain;
-	s_pc_music.r = gain;
-	s_pc_music.playing = true;
+	const bool full = s_pc_music.count == PC_MUSIC_CHUNKS;
+	const unsigned slot = (s_pc_music.head + s_pc_music.count) % PC_MUSIC_CHUNKS;
+	pthread_mutex_unlock(&s_pc_lock);
+	if(full)
+		return;
+	/* The callback only takes chunks out, so this slot stays the free one. */
+	memcpy(s_pc_music.pcm[slot], pcm, frames * sizeof(*pcm));
+	pthread_mutex_lock(&s_pc_lock);
+	s_pc_music.frames[slot] = frames;
+	s_pc_music.step[slot] = (double)rate_hz / (double)PC_AUDIO_OUT_RATE;
+	s_pc_music.gain = gain;
+	s_pc_music.count++;
 	pthread_mutex_unlock(&s_pc_lock);
 }
 
 static void audio_backend_music_gain(float gain) {
 	pthread_mutex_lock(&s_pc_lock);
-	s_pc_music.l = gain;
-	s_pc_music.r = gain;
+	s_pc_music.gain = gain;
 	pthread_mutex_unlock(&s_pc_lock);
 }
 
 static bool audio_backend_music_playing(void) {
 	pthread_mutex_lock(&s_pc_lock);
-	bool p = s_pc_music.playing;
+	bool full = s_pc_music.count == PC_MUSIC_CHUNKS;
 	pthread_mutex_unlock(&s_pc_lock);
-	return p;
+	return full;
 }
 
-/* On PC `playing` IS the mixer's read cursor state -- the callback flips it
-   false only once it has consumed the last frame of the chunk it was given.
-   So "the device has played everything handed over" is exactly "not
-   playing"; there is no queued tail behind the poll the way the Wii's
-   looped ring has one. */
 static bool audio_backend_music_drained(void) {
-	return !audio_backend_music_playing();
+	pthread_mutex_lock(&s_pc_lock);
+	bool empty = s_pc_music.count == 0;
+	pthread_mutex_unlock(&s_pc_lock);
+	return empty;
 }
 
 static uint32_t audio_backend_music_reserve_us(void) {
 	pthread_mutex_lock(&s_pc_lock);
-	double frames = s_pc_music.playing ? s_pc_music.frames-s_pc_music.cursor : 0;
-	double rate = s_pc_music.step * PC_AUDIO_OUT_RATE;
-	double us = rate > 0 && frames > 0 ? frames*1000000.0/rate : 0;
+	double us = 0;
+	for(unsigned k = 0; k < s_pc_music.count; k++) {
+		const unsigned slot = (s_pc_music.head + k) % PC_MUSIC_CHUNKS;
+		us += ((double)s_pc_music.frames[slot] - (k ? 0.0 : s_pc_music.cursor))
+			* 1000000.0 / (s_pc_music.step[slot] * PC_AUDIO_OUT_RATE);
+	}
 	pthread_mutex_unlock(&s_pc_lock);
-	return us >= UINT32_MAX ? UINT32_MAX : (uint32_t)us;
+	return us <= 0 ? 0 : us >= UINT32_MAX ? UINT32_MAX : (uint32_t)us;
 }
 
 static void audio_backend_music_stop(void) {
 	pthread_mutex_lock(&s_pc_lock);
-	s_pc_music.playing = false;
+	s_pc_music.count = 0;
+	s_pc_music.cursor = 0.0;
 	pthread_mutex_unlock(&s_pc_lock);
 }
 

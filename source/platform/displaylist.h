@@ -80,7 +80,10 @@ struct displaylist {
 #ifdef PLATFORM_PC
 	int vbo;
 #ifdef DISPLAYLIST_COMPACT
-	uint32_t first; /* this list's first vertex in the batch */
+	/* Where the vertices are in the batch: first the quads without see-through
+	 * texels, and cut_count more of the list from cut_first on. */
+	uint32_t first, cut_first, cut_count;
+	uint16_t cells[15]; /* of the atlas that the first part uses, like tex_gfx.holes */
 	struct displaylist_batch* batch;
 #endif
 #endif
@@ -113,9 +116,16 @@ void displaylist_render_immediate(struct displaylist* l, uint16_t vtxcnt);
 #ifdef DISPLAYLIST_COMPACT
 /* Uploads the finished lists `lists[order[k]]` with has[order[k]] set into one
  * buffer, in that order, and frees their CPU copies. True when they are there
- * (also from an earlier call). Main thread. */
+ * (also from an earlier call). The first `split` lists of the order are cut in
+ * two: the quads that use a cell set in `holes` follow after the others of all
+ * these lists. Main thread. */
 bool displaylist_batch(struct displaylist* lists, const bool* has,
-					   const uint8_t* order, size_t n);
+					   const uint8_t* order, size_t n, size_t split,
+					   const uint16_t holes[15]);
+/* Whether the first part of a list uses one of the atlas cells set in `holes` (struct
+ * tex_gfx). `member` is a list after displaylist_batch. */
+bool displaylist_batch_uses(const struct displaylist* member,
+							const uint16_t holes[15]);
 /* Draws `count` vertices from `first` of the buffer that `member` is in. */
 void displaylist_batch_render(const struct displaylist* member, size_t first,
 							  size_t count);

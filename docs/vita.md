@@ -82,7 +82,7 @@ console.
 Every ten seconds the log has a line like this:
 
 ```
-[frames] 59.9 fps, 3 of 600 late, cpu 7.1 ms (max 15.2), 310 chunk draws, ...
+[frames] 59.9 fps, 0 pictures shown twice, 3 of 600 late, cpu 7.1 ms (max 15.2), 310 chunk draws, ...
 ```
 
 `late` counts frames that missed 60 FPS. `cpu` is the main thread's work per
@@ -90,8 +90,21 @@ frame, without the wait for the screen. When it is well under 16 ms and frames
 are still late, the GPU is the limit: lower the render distance or use fast
 graphics.
 
+"Pictures shown twice" are the hitches one can see. A late frame often still
+makes its refresh, because a finished one is waiting. The `[slowest]` line splits
+the longest frame of those ten seconds.
+
 The `[time]` line after it splits a frame of the main thread by step, in
 milliseconds. `wait for gpu` is the time until the screen can be updated again.
+
+`[gpu]` is how long the graphics chip needs for one frame, measured once in 90
+frames. Most things are drawn with shaders that give the same picture as the
+general one with less work. With `debug.compare_shaders` set to 1 in
+`config_vita.json` every other ten seconds use the general shader, to compare.
+With 2 they draw leaves and plants chunk by chunk, not after everything solid.
+
+`[stall]` means that the main thread sent no new picture for six seconds, and
+names the step it was in. Standby and the home screen do not cause it.
 
 Three things that only help the Wii's single core are off on the Vita: the main
 thread's pacing sleeps (`experimental.g9_main_pacing_int`, default 0 here), the

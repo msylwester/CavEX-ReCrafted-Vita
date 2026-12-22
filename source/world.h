@@ -56,6 +56,7 @@ struct lighting_remote_relight;
 // Per-frame client relight pop budget. world_update_lighting runs on the render
 // thread, so this must remain a hard cap on production driver work per frame.
 #define LIGHTING_CLIENT_POPS_PER_FRAME 4096u
+#define LIGHTING_CLIENT_US_PER_FRAME 2000 /* Vita, while playing */
 
 void world_local_revision(struct world* w, int32_t x, int32_t z,
 	struct column_revision revision, uint32_t previous_content, bool install);
@@ -594,6 +595,10 @@ void world_update_lod_views(struct world*, struct camera* const*, size_t count);
 void world_pre_render(struct world* w, struct camera* c, mat4 view);
 void world_pre_render_clear(struct world* w);
 void world_redraw_chunks(struct world* w);
+#ifdef DISPLAYLIST_COMPACT
+/* Draws each chunk's leaves with its solid parts, not after all of them. */
+void world_render_mix_cutouts(bool enable);
+#endif
 size_t world_render(struct world* w, struct camera* c, bool pass);
 bool world_aabb_intersection(struct world* w, struct AABB* a);
 size_t world_loaded_chunks(struct world* w);
