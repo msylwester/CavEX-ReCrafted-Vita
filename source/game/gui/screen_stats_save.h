@@ -3,6 +3,7 @@
 #define SCREEN_STATS_SAVE_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "../../console_words.h"
 #include "../../graphics/gui_util.h"
 #include "../../platform/time.h"
 struct input_player_frame;
@@ -34,7 +35,7 @@ static inline unsigned stats_exit_answers(bool failed, int h) {
 	return failed ? 3u : h < 480 ? 1u : 0u;
 }
 #define STATS_SAVING_LINE "Saving your world..."
-#define STATS_SAVING_NOTE "Please don't turn off the Wii."
+#define STATS_SAVING_NOTE "Please don't turn off the " CONSOLE_NAME "."
 /* UI card 10: the card's geometry, shared by the draw and the pointer.
  * buttons[] = Back, Retry, Quit without saving (one row). */
 struct stats_exit_layout {

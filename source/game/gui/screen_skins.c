@@ -49,6 +49,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../console_words.h"
 #include "../../config.h"
 #include "../../graphics/gfx_settings.h"
 #include "../../graphics/gui_util.h"
@@ -660,8 +661,8 @@ static void picker_render(unsigned k, const struct input_player_frame* f,
 		/* on the card itself: the pack's ink (the bad-row reason above sits
 		 * on the preview well's own fixed grey and keeps its dark word) */
 		gutil_text_rgb(under.x + (under.width
-			- gutil_font_width("Saved on this Wii", SKIN_TEXT)) / 2, under.y,
-			"Saved on this Wii", SKIN_TEXT, false, GUTIL_INK_RGB);
+			- gutil_font_width("Saved on this " CONSOLE_NAME, SKIN_TEXT)) / 2, under.y,
+			"Saved on this " CONSOLE_NAME, SKIN_TEXT, false, GUTIL_INK_RGB);
 	if(l.use.width) {
 		gutil_menu_row_draw(&l.use, "Use skin", row_usable(m, m->sel), false);
 		gutil_menu_row_draw(&l.back, "Back", true, m->on_back);

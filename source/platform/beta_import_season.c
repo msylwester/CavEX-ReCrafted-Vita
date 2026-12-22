@@ -36,6 +36,7 @@
  * one encode. No bundled beta-layers folder -> nothing is written at all. */
 
 #define BI_SEASON_IMPLEMENTATION
+#include "../console_words.h"
 #include "../util.h"
 #include "beta_import_internal.h"
 #include "beta_import_season.h"
@@ -785,7 +786,7 @@ enum bi_season_result bi_season_compose(const char* staging, bi_ctx* ctx,
 		char msg[160];
 		snprintf(msg, sizeof(msg),
 				 r.io_fail ? storage_message("Can't write the holiday looks "
-											 "(%s) to the SD card.",
+											 "(%s) to the " STORAGE_CARD ".",
 											 "Can't write the holiday looks "
 											 "(%s) to the USB drive.")
 						   : "Not enough memory for the holiday looks (%s).",

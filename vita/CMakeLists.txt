@@ -74,6 +74,23 @@ target_link_libraries(cavex vitaGL vitashark SceShaccCgExt taihen_stub
 	SceKernelDmacMgr_stub ScePower_stub SceSysmodule_stub SceNet_stub
 	SceNetCtl_stub z pthread m stdc++)
 
+# The shipped assets: the shared ones, then the Vita's own (button pictures and
+# splash lines) over them, and a boot credits card for the author of the icons.
+set(STAGED "${CMAKE_BINARY_DIR}/assets")
+set(VITA_ASSETS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+set(CREDITS_CARD "${CMAKE_CURRENT_SOURCE_DIR}/startup-credits-card.txt")
+file(GLOB_RECURSE ASSET_FILES CONFIGURE_DEPENDS "${ROOT}/assets/*"
+	"${VITA_ASSETS}/*")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+	${ASSET_FILES} "${CREDITS_CARD}")
+file(REMOVE_RECURSE "${STAGED}")
+file(COPY "${ROOT}/assets" "${VITA_ASSETS}" DESTINATION "${CMAKE_BINARY_DIR}")
+set(CREDITS "${STAGED}/gui/startup-credits/credits.txt")
+file(READ "${CREDITS}" credits)
+file(READ "${CREDITS_CARD}" credits_card)
+string(REPLACE "\nfooter " "\n${credits_card}footer " credits "${credits}")
+file(WRITE "${CREDITS}" "${credits}")
+
 # UNSAFE: the game writes to ux0:data and loads ur0:data/libshacccg.suprx.
 vita_create_self(cavex.self cavex UNSAFE)
 vita_create_vpk(CavEX-ReCrafted.vpk ${VITA_TITLEID} cavex.self
@@ -83,7 +100,7 @@ vita_create_vpk(CavEX-ReCrafted.vpk ${VITA_TITLEID} cavex.self
 	FILE "${ROOT}/config_vita.json" config_vita.json
 	FILE "${ROOT}/LICENSE" LICENSE
 	FILE "${ROOT}/NOTICE" NOTICE
-	FILE "${ROOT}/assets" assets
+	FILE "${STAGED}" assets
 	FILE "${ROOT}/packs" packs
 	FILE "${ROOT}/resources" resources
 	FILE "${ROOT}/texturepacks" texturepacks)

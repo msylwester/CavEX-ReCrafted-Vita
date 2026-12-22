@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../console_words.h"
 #include "input_inventory.h"
 
 static int device_index(struct input_device device) {
@@ -485,6 +486,9 @@ bool input_notice_visible(const struct input_connection_notice* notice,
 }
 
 const char* controller_family_name(enum input_category category) {
+#ifdef VITA_UI
+	return "PS Vita";
+#endif
 	switch(category) {
 		case INPUT_CAT_GAMECUBE: return "GameCube controller";
 		case INPUT_CAT_CLASSIC_CONTROLLER: return "Classic Controller";
@@ -495,6 +499,9 @@ const char* controller_family_name(enum input_category category) {
 
 enum controller_picture controller_picture_of(struct input_device device,
 											  enum input_category category) {
+#ifdef VITA_UI
+	return CONTROLLER_PICTURE_NONE; /* the pictures are of Wii controllers */
+#endif
 	if(device.kind == INPUT_DEVICE_GAMECUBE
 	   || category == INPUT_CAT_GAMECUBE)
 		return CONTROLLER_PICTURE_GAMECUBE;

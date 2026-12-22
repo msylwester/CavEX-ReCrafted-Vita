@@ -745,7 +745,8 @@ void screen_owner_options_render(unsigned owner,
 			= controller_picture_of((struct input_device) {0}, category);
 		r20_strip(&title, "Controls", NULL, 0, 0, 0);
 		struct gutil_button_bounds badge = owner_bounds(l.badge);
-		gutil_light_card(&badge);
+		if(picture != CONTROLLER_PICTURE_NONE)
+			gutil_light_card(&badge);
 		int ph = l.badge.h - 12;
 		int pw = gutil_controller_picture_width(picture, ph);
 		gutil_controller_picture(l.badge.x + (l.badge.w - pw) / 2,

@@ -31,6 +31,7 @@
 #include "../platform/time.h"
 #include "../world.h"
 #include "autopilot_keepup.h"
+#include "../console_words.h"
 #include "autopilot_unstick.h"
 #include "camera.h"
 #include "client_session.h"
@@ -43,7 +44,11 @@
  * derivative)", and meta.xml still names the full upstream chain
  * (jilleb/fCavEX <- ByteBit/fCavEX <- yyy257 <- ByteBit/xtreme8000 CavEX).
  * That is what the GPL requires preserved; the display name is not. */
+#ifdef VITA_UI
+#define GAME_NAME "CavEX"
+#else
 #define GAME_NAME "CaveWii"
+#endif
 /* Player-facing product name (maintainer 2026-10-23). GAME_NAME stays
  * "CaveWii": the F3 header "CaveWii (impl. B1.7.3) <id>" is the DOL marker
  * tools/stage_wii_dol.ps1 checks. */

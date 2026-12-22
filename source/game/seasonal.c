@@ -11,6 +11,7 @@
 
 /* SEASONAL looks. Contract: seasonal.h. Cosmetic only. */
 
+#include "../console_words.h"
 #include "seasonal.h"
 
 #include <stdio.h>
@@ -400,7 +401,7 @@ static const struct {
 	{SEASONAL_DAY_EASTER_OCTAVE, 0, "Alleluia, it's spring!"},
 	{SEASONAL_DAY_EASTER_OCTAVE, 0, "The tomb is empty!"},
 	{SEASONAL_DAY_EASTER_OCTAVE, 0, "Light the Paschal candle"},
-	{SEASONAL_DAY_EASTER_OCTAVE, 0, "Egg hunt on the SD card!"},
+	{SEASONAL_DAY_EASTER_OCTAVE, 0, "Egg hunt on the " STORAGE_CARD "!"},
 	{SEASONAL_DAY_EASTER_OCTAVE, 0, "Paint your eggs!"},
 	{SEASONAL_DAY_EASTER_OCTAVE, 0, "Hop to the Overworld!"},
 	{SEASONAL_DAY_EASTER_OCTAVE, 0, "Chicks, not creepers!"},

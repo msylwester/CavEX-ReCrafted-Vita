@@ -17,6 +17,7 @@
 	along with CavEX.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "../console_words.h"
 #include "../util.h"
 #include <assert.h>
 #include <m-lib/m-string.h>
@@ -547,8 +548,13 @@ static bool tex_load_pack(void) {
 						  TEX_FMT_RGBA16, false))
 		loaded_ok = false;
 	tex_cache_note_slot(&texture_menu_reception);
+#ifdef VITA_UI
+	TEX_LOAD_FILE(&texture_approved_controls, TEX_CONTROLS_SHEET,
+		TEX_FMT_RGBA32, true);
+#else
 	TEX_LOAD_FILE(&texture_approved_controls, "gui/approved-controls.png",
 		TEX_FMT_RGBA32, false);
+#endif
 	TEX_LOAD_FILE(&texture_controller_pictures, "gui/controller-pictures.png",
 		TEX_FMT_RGBA32, false);
 	TEX_LOAD_FILE(&texture_pointer, "pointer.png", TEX_FMT_RGBA16, false);
@@ -1678,7 +1684,7 @@ static const char* const tex_bundled_only_files[] = {
 	"pointer.png",
 	"gui/title-logo.png",
 	"controls.png",
-	"gui/approved-controls.png",
+	TEX_CONTROLS_SHEET,
 	"gui/controller-pictures.png",
 };
 
@@ -3698,14 +3704,14 @@ const char* tex_backdrop_publish_reason(int r) {
 		case TEX_BACKDROP_ERR_ALLOC: return "Not enough memory to save the background.";
 		case TEX_BACKDROP_ERR_DIR:
 		case TEX_BACKDROP_ERR_OPEN:
-			return storage_message("SD card is locked or full.",
+			return storage_message(STORAGE_CARD_FIRST " is locked or full.",
 								   "USB drive is locked or full.");
 		case TEX_BACKDROP_ERR_WRITE:
 		case TEX_BACKDROP_ERR_CLOSE:
-			return storage_message("SD card is full or failed to write.",
+			return storage_message(STORAGE_CARD_FIRST " is full or failed to write.",
 								   "USB drive is full or failed to write.");
 		case TEX_BACKDROP_ERR_RENAME:
-			return storage_message("SD card refused to save the background.",
+			return storage_message(STORAGE_CARD_FIRST " refused to save the background.",
 								   "USB drive refused to save the background.");
 	}
 	return "Background could not be saved.";

@@ -12,4 +12,5 @@ of the original pack, https://github.com/DJLink/Xelu_Free_Controller-Key_Prompts
 bumper is misspelt `Vita_Bumpter_Left.png`.
 
 All are 100x100 RGBA PNGs, except `ButtonIcon-PSvita-Touch_Pad.png` (150x81).
-The game does not load them yet and they are not packed into the VPK.
+`build_sheet.py` puts 15 of them into `vita/assets/gui/vita-controls.png`, which the Vita build
+draws. Plus, Minus, Power and the touch pad are not used.

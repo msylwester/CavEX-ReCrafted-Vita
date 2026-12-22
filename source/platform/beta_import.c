@@ -46,6 +46,7 @@
  * and the hardware path for them is unproven); the list shows the manifest
  * name "Beta 1.7.3" (texturepacks_display_name). */
 
+#include "../console_words.h"
 #include "beta_import_internal.h"
 
 #include <ctype.h>
@@ -1389,7 +1390,7 @@ bi_state bi_run_import(const struct bi_paths* paths, bi_ctx* ctx) {
 		return finish(
 			ctx, NULL, BI_FAILED,
 			storage_message(
-				"Can't create the texturepacks folder on the SD card.",
+				"Can't create the texturepacks folder on the " STORAGE_CARD ".",
 				"Can't create the texturepacks folder on the USB drive."));
 	/* Resolve the previous pack ONCE, before anything is staged. */
 	struct bi_resolved resolved;
@@ -1402,7 +1403,7 @@ bi_state bi_run_import(const struct bi_paths* paths, bi_ctx* ctx) {
 						   BI_STAGING_NAME, 0);
 	if(fresh < 0 && errno == ENAMETOOLONG)
 		return finish(ctx, NULL, BI_FAILED,
-					  storage_message("SD card path too long.",
+					  storage_message(STORAGE_CARD_FIRST " path too long.",
 									  "USB drive path too long."));
 	if(fresh == 0)
 		return finish(
@@ -1413,7 +1414,7 @@ bi_state bi_run_import(const struct bi_paths* paths, bi_ctx* ctx) {
 		return finish(
 			ctx, NULL, BI_FAILED,
 			storage_message(
-				"Can't write to the SD card. Is it locked or full?",
+				"Can't write to the " STORAGE_CARD ". Is it locked or full?",
 				"Can't write to the USB drive. Is it locked or full?"));
 	if(bi_cancel_requested(ctx))
 		return finish(ctx, staging, BI_CANCELLED, NULL);
@@ -1501,7 +1502,7 @@ bi_state bi_run_import(const struct bi_paths* paths, bi_ctx* ctx) {
 	if(!write_manifest(staging, stem, ctx))
 		return finish(
 			ctx, staging, bi_cancel_requested(ctx) ? BI_CANCELLED : BI_FAILED,
-			storage_message("Can't verify the new pack on the SD card.",
+			storage_message("Can't verify the new pack on the " STORAGE_CARD ".",
 							"Can't verify the new pack on the USB drive."));
 	/* Past this point cancel is ignored: the swap is two renames. */
 	bi_progress_set(ctx, BI_SWAPPING, 0, 0, "Installing the pack");
@@ -1513,7 +1514,7 @@ bi_state bi_run_import(const struct bi_paths* paths, bi_ctx* ctx) {
 			return finish(
 				ctx, staging, BI_FAILED,
 				storage_message(
-					"Can't install the pack on the SD card. Your previous "
+					"Can't install the pack on the " STORAGE_CARD ". Your previous "
 					"pack is unchanged.",
 					"Can't install the pack on the USB drive. Your previous "
 					"pack is unchanged."));
@@ -1529,7 +1530,7 @@ bi_state bi_run_import(const struct bi_paths* paths, bi_ctx* ctx) {
 	char skipped_msg[128];
 	if(ctx->p.sounds_skipped_memory > 0) {
 		snprintf(skipped_msg, sizeof(skipped_msg),
-			"Textures imported. %d sounds were skipped: the Wii ran out of memory.%s",
+			"Textures imported. %d sounds were skipped: the " CONSOLE_NAME " ran out of memory.%s",
 			ctx->p.sounds_skipped_memory,
 			kept > 0 ? " Your existing Beta sounds were kept." : "");
 		msg = skipped_msg;

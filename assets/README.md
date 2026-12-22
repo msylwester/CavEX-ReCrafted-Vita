@@ -132,6 +132,14 @@ NOTICE). We did not make those cells; we use them with credit. The remaining cel
 
 License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)
 
+#### vita-controls.png (PS Vita build only)
+
+The Vita build draws `vita/assets/gui/vita-controls.png` in place of `gui/approved-controls.png`.
+Its button icons are by Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys), from
+"Xelu's FREE Controller & Keyboard Prompts", https://thoseawesomeguys.com/prompts/ .
+
+License: [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)
+
 #### armor/*.png
 
 (2026-09-02) Replaced, all 10 files (`{chain,cloth,gold,iron,diamond}_{1,2}.png`).

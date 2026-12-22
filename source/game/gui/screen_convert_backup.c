@@ -65,6 +65,7 @@
  * of the ORIGINAL path exactly once; Back returns to the list (which
  * re-seats the remembered row). Nothing plays automatically. */
 
+#include "../../console_words.h"
 #include "../../util.h"
 #include <assert.h>
 #include <inttypes.h>
@@ -834,8 +835,8 @@ static int cb_progress_percent(void) {
  * world_copy's published destination (cb_backup_folder) and only while it
  * still exists at the result (cb_backup_named); a failure names its reason. */
 #define CB_WARNING \
-	storage_message("Don't turn off the Wii or remove the SD card.", \
-					"Don't turn off the Wii or remove the USB drive.")
+	storage_message("Don't turn off the " CONSOLE_NAME " or remove the " STORAGE_CARD ".", \
+					"Don't turn off the " CONSOLE_NAME " or remove the USB drive.")
 #define CB_STEP1 "Step 1 of 2: "
 #define CB_STEP2 "Step 2 of 2: "
 
@@ -880,7 +881,7 @@ static int cb_backup_lines(char (*lines)[192], int room) {
 		if(room >= 2) {
 			snprintf(lines[0], 192, "The backup is the folder");
 			cb_folder_line(lines[1], 192, "",
-						   storage_message(" on the SD card.",
+						   storage_message(" on the " STORAGE_CARD ".",
 										   " on the USB drive."));
 			return 2;
 		}
@@ -890,7 +891,7 @@ static int cb_backup_lines(char (*lines)[192], int room) {
 	if(cb_backup_published)
 		snprintf(lines[0], 192, "%s",
 				 storage_message(
-					 "The backup folder is no longer on the SD card.",
+					 "The backup folder is no longer on the " STORAGE_CARD ".",
 					 "The backup folder is no longer on the USB drive."));
 	else
 		snprintf(lines[0], 192, "No backup of the original was made.");
@@ -1011,14 +1012,14 @@ static void cb_title_and_lines(const char** title, char lines[3][192],
 	*title = CONVERT_BACKUP_ERROR_TITLE;
 	bool full = cb_fail == CB_FAIL_COPY && cb_copy_error == WORLD_COPY_LOW_SPACE;
 	const char* why
-		= storage_message("The backup couldn't be written to the SD card.",
+		= storage_message("The backup couldn't be written to the " STORAGE_CARD ".",
 						  "The backup couldn't be written to the USB drive.");
 	if(full)
-		why = storage_message("The SD card is full.", "The USB drive is full.");
+		why = storage_message("The " STORAGE_CARD " is full.", "The USB drive is full.");
 	else if(cb_fail == CB_FAIL_CLEANUP)
 		why = "The unfinished backup couldn't be removed.";
 	else if(cb_fail == CB_FAIL_VOLUME)
-		why = storage_message("The SD card's free space couldn't be read.",
+		why = storage_message("The " STORAGE_CARD "'s free space couldn't be read.",
 							  "The USB drive's free space couldn't be read.");
 	else if(cb_fail == CB_FAIL_NO_MEMORY)
 		why = "There wasn't enough memory to start the backup.";
@@ -1039,7 +1040,7 @@ static void cb_title_and_lines(const char** title, char lines[3][192],
 		lines[2], 192, "%s",
 		cb_fail == CB_FAIL_CLEANUP ?
 			storage_message(
-				"Some leftover backup files may remain on the SD card.",
+				"Some leftover backup files may remain on the " STORAGE_CARD ".",
 				"Some leftover backup files may remain on the USB drive.") :
 			full ? "Free some space, or choose Convert only." :
 				   "Try again, or choose Convert only.");
@@ -1088,7 +1089,7 @@ static int cb_stage_label(char* buf, size_t cap) {
 		case CB_VOLUME:
 			pct = -1;
 			snprintf(buf, cap, CB_STEP1 "%s",
-					 storage_message("Checking the SD card",
+					 storage_message("Checking the " STORAGE_CARD,
 									 "Checking the USB drive"));
 			break;
 		case CB_COPYING:

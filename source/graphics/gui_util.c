@@ -53,6 +53,11 @@ static bool gutil_pc_cell(int cell) {
 	return cell >= INPUT_GLYPH_CELL_KEY_1U
 		&& cell <= INPUT_GLYPH_CELL_MOUSE_WHEEL;
 }
+#ifdef VITA_UI
+#define GUTIL_JOIN_WORDS "Press X to join"
+#else
+#define GUTIL_JOIN_WORDS "Press A to join"
+#endif
 static struct tex_gfx* gutil_glyph_texture(int cell) {
 	return (cell < 42 || gutil_pc_cell(cell)) && texture_approved_controls.data ?
 		&texture_approved_controls : &texture_controls;
@@ -74,7 +79,7 @@ static struct tex_gfx* gutil_glyph_sheet(int cell) {
 		fprintf(stderr,
 				"[gui] no controller glyph sheet loaded (%s missing%s); "
 				"button cells are not drawn\n",
-				sheet == &texture_approved_controls ? "gui/approved-controls.png"
+				sheet == &texture_approved_controls ? TEX_CONTROLS_SHEET
 													 : "controls.png",
 				texture_approved_controls.data || texture_controls.data
 					? ""
@@ -435,7 +440,7 @@ int gutil_menu_hint_width_gap(const struct input_player_frame* input,
 	if(input && input->join_prompt) {
 		if(b != IB_GUI_CLICK)
 			return 0;
-		text = "Press A to join";
+		text = GUTIL_JOIN_WORDS;
 		glyph = gutil_join_glyph_width(icon_size); /* = gutil_join_glyph */
 		if(!glyph) /* no device: the text alone, no icon spacing */
 			return gutil_font_width(text, text_size);
@@ -454,7 +459,7 @@ void gutil_menu_hint_gap(const struct input_player_frame* input, int x, int y,
 	if(input && input->join_prompt) {
 		if(b != IB_GUI_CLICK)
 			return;
-		text = "Press A to join";
+		text = GUTIL_JOIN_WORDS;
 	}
 	int icon_size = 16 * GFX_GUI_SCALE;
 	int text_size = 8 * GFX_GUI_SCALE;
@@ -533,6 +538,19 @@ int gutil_hint_label_gap(int glyph) {
 		11, 11, 11, 11, 11, 11, 11, 11,
 		11, 11, 11, 11, 11, 11, 11, 11,
 	};
+#ifdef VITA_UI
+	/* gui/vita-controls.png, in halves of its 64 px cells */
+	static const uint8_t approved[INPUT_GLYPH_CELLS] = {
+		29, 29, 29, 29, 31, 31, 31, 0,
+		0, 0, 29, 29, 29, 29, 32, 32,
+		0, 32, 32, 32, 0, 0, 32, 32,
+		32, 32, 32, 32, 32, 0, 0, 0,
+		29, 29, 29, 29, 0, 32, 32, 31,
+		32, 32, 29, 29, 30, 62, 30, 27,
+		27, 27, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0, 0, 0,
+	};
+#else
 	static const uint8_t approved[INPUT_GLYPH_CELLS] = {
 		26, 26, 26, 26, 26, 26, 26, 26,
 		29, 26, 26, 26, 26, 26, 32, 32,
@@ -543,6 +561,7 @@ int gutil_hint_label_gap(int glyph) {
 		29, 29, 11, 11, 11, 11, 11, 11,
 		11, 11, 11, 11, 11, 11, 11, 11,
 	};
+#endif
 	int modifier, button;
 	if(!input_glyph_cells(glyph, &modifier, &button))
 		return GUTIL_HINT_LABEL_GAP;
@@ -1589,7 +1608,7 @@ int gutil_control_icon_owned(const struct input_player_frame* input, int height,
 	if(input->join_prompt) {
 		if(b != IB_GUI_CLICK)
 			return 0;
-		str = "Press A to join";
+		str = GUTIL_JOIN_WORDS;
 	} else if(input->glyphs[b] < 0)
 		return 0;
 	int scale = 16 * GFX_GUI_SCALE, text_scale = 5 * GFX_GUI_SCALE;

@@ -24,6 +24,7 @@
  * (screen_multiplayer_connect stays NULL -- see screen.c) so screen_title.c
  * never reaches it. */
 
+#include "../../console_words.h"
 #include "screen.h"
 /* Above the gate on purpose: server_remote.h defines CAVEWII_MP_CLIENT. */
 #include "../../network/server_remote.h"
@@ -246,10 +247,10 @@ static const char MPC_WORDS_NO_ADDRESS[] = "Can't find that server address.";
 static const char MPC_WORDS_GENERIC[] = "Couldn't connect to the server.";
 static const char MPC_WORDS_CLOSED[] = "The server closed the connection.";
 static const char MPC_WORDS_LOST[] = "The connection to the server was lost.";
-static const char MPC_WORDS_NETWORK[] = "The Wii couldn't connect to the network.";
+static const char MPC_WORDS_NETWORK[] = "The " CONSOLE_NAME " couldn't connect to the network.";
 static const char MPC_WORDS_ONLINE[]
 	= "This server needs an online account login, which isn't supported.";
-static const char MPC_WORDS_TOO_BIG[] = "This server's world is too big for the Wii.";
+static const char MPC_WORDS_TOO_BIG[] = "This server's world is too big for the " CONSOLE_NAME ".";
 /* Beta's Packet255 reason limit [Packet255KickDisconnect.readPacketData:
  * the reason string is read with a limit of 100]: a kick text is shown up to 100 bytes. */
 #define MPC_KICK_TEXT_MAX 100

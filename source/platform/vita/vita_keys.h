@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later */
 /* Key codes for the Vita's controls. They sit in GLFW's F1..F16 range, so the
  * PC input layer and config format carry them unchanged. config_vita.json binds
- * these numbers and input_glyph.c names them. */
+ * these numbers and input_glyph.c gives each its picture. */
 #ifndef CAVEX_VITA_KEYS_H
 #define CAVEX_VITA_KEYS_H
 

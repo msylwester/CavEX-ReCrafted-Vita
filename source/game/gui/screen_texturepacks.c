@@ -34,6 +34,7 @@
 // textures like a Minecraft resource pack, and missing files fall back to the
 // bundled assets. Sounds are title-screen only (see the in-game note below).
 
+#include "../../console_words.h"
 #include "../../graphics/gui_util.h"
 #include "../../graphics/texture_atlas.h" /* leaf-light hold (round 3) */
 #include "../../graphics/gfx_settings.h"
@@ -2374,7 +2375,7 @@ static const char* texpacks_status_text(void) {
 	   && (last_result == TEXTUREPACKS_OK || last_result == TEXTUREPACKS_NO_CHANGE)) {
 		static char skipped[80];
 		snprintf(skipped, sizeof(skipped),
-			"Imported. %d sounds skipped: the Wii ran out of memory.", s_import_skipped_memory);
+			"Imported. %d sounds skipped: the " CONSOLE_NAME " ran out of memory.", s_import_skipped_memory);
 		return skipped;
 	}
 	if(s_import_both_applied && last_result_valid

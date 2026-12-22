@@ -24,6 +24,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../console_words.h"
 #include "texture_mip.h"
 
 /* Main-thread loading service, with the same no-reentry/no-resource-free
@@ -159,6 +160,13 @@ extern struct tex_gfx texture_menu_background, texture_nether_background;
 /* Original title logo + subtitle tablet; bundled-only, optional, exact RGBA8. */
 extern struct tex_gfx texture_title_logo;
 extern struct tex_gfx texture_menu_reception;
+/* Button pictures. The Vita has its own sheet with the same 8x8 cell layout,
+ * twice as fine (vita/button-icons/build_sheet.py). */
+#ifdef VITA_UI
+#define TEX_CONTROLS_SHEET "gui/vita-controls.png"
+#else
+#define TEX_CONTROLS_SHEET "gui/approved-controls.png"
+#endif
 extern struct tex_gfx texture_approved_controls;
 extern struct tex_gfx texture_controller_pictures;
 extern struct tex_gfx texture_pointer;

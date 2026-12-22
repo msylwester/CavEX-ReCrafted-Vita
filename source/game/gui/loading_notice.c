@@ -20,6 +20,7 @@
 /* "Loading sounds..." feedback. Design, authorship and the reason there is
    no progress indicator: loading_notice.h. */
 
+#include "../../console_words.h"
 #include "../../util.h"
 #include "screen_load_world.h"
 #include "loading_notice.h"
@@ -226,7 +227,7 @@ void loading_notice_cache_write_note(const char* publish_reason, char* out,
 		return;
 	const char* r = publish_reason && publish_reason[0] ?
 		publish_reason :
-		storage_message("the SD card refused it", "the USB drive refused it");
+		storage_message("the " STORAGE_CARD " refused it", "the USB drive refused it");
 	size_t n = strlen(r);
 	while(n && (r[n - 1] == '.' || r[n - 1] == ' '))
 		n--;

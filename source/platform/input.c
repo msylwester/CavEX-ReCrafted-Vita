@@ -26,6 +26,7 @@
 #include "gfx.h"
 #include "input.h"
 #include "service_observer.h"
+#include "../console_words.h"
 #include "input_glyph.h"
 #include "controller_events.h"
 #include "input_inventory.h"
@@ -1785,6 +1786,14 @@ void input_prompt_frame(unsigned player, struct input_player_frame* frame) {
 		size_t count = INPUT_BINDINGS_PER_ACTION;
 		if(input_read_bindings(b, keys, &count))
 			frame->glyphs[b] = input_glyph_binding(INPUT_CAT_NONE, keys, count);
+#ifdef VITA_UI
+		/* Menus show the whole D-pad once, as on the Wii: the screens draw one
+		 * picture for "Move" when all directions have the same. */
+		if((b == IB_GUI_UP || b == IB_GUI_DOWN || b == IB_GUI_LEFT
+			|| b == IB_GUI_RIGHT) && frame->glyphs[b] >= 25
+		   && frame->glyphs[b] <= 28)
+			frame->glyphs[b] = 24;
+#endif
 		int symbol, help;
 		enum input_category category;
 		if(input_proof_symbol(b, &symbol, &help, &category)) {

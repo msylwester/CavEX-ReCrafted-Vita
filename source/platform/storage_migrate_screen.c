@@ -1,3 +1,4 @@
+#include "../console_words.h"
 #include "storage_migrate_screen.h"
 #include <stdio.h>
 #include <string.h>
@@ -218,7 +219,7 @@ bool storage_migrate_screen_draw(const struct storage_migrate_screen_fb* fb,
 		text(&t, &s_at[STORAGE_SCREEN_AT_TITLE], "Updating ReCrafted", C_INK, C_TITLE);
 		text(&t, &s_at[STORAGE_SCREEN_AT_THIS_LABEL], "This item", C_SECOND, C_PANEL);
 		text(&t, &s_at[STORAGE_SCREEN_AT_SAFETY_1], "Your old files are kept", C_INK, C_FOOTER);
-		text(&t, &s_at[STORAGE_SCREEN_AT_SAFETY_2], "Turning the Wii off is safe.", C_INK, C_FOOTER);
+		text(&t, &s_at[STORAGE_SCREEN_AT_SAFETY_2], "Turning the " CONSOLE_NAME " off is safe.", C_INK, C_FOOTER);
 		text(&t, &s_at[STORAGE_SCREEN_AT_SAFETY_3], "Copying starts again next time.", C_INK, C_FOOTER);
 		char stamp[STORAGE_SCREEN_COLUMNS + 1];
 		storage_migrate_screen_name(stamp, sizeof(stamp), STORAGE_ITEM_UNKNOWN, build);

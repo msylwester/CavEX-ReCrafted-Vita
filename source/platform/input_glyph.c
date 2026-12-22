@@ -3,7 +3,8 @@
 
 #include <string.h>
 
-#ifdef PLATFORM_VITA
+#include "../console_words.h"
+#ifdef VITA_UI
 #include "vita/vita_keys.h"
 #endif
 
@@ -23,17 +24,6 @@ static const char* pc_key_name(int key) {
 	static const char* const keypad[]
 		= {"Num0", "Num1", "Num2", "Num3", "Num4",
 		   "Num5", "Num6", "Num7", "Num8", "Num9"};
-#ifdef PLATFORM_VITA
-	/* order of enum vita_key (vita/vita_keys.h) */
-	static const char* const vita[]
-		= {"X", "O", "Sq", "Tri", "L", "R", "Up", "Down", "Left", "Right",
-		   "Start", "Select", "LS", "LS", "LS", "LS"};
-	_Static_assert(sizeof(vita) / sizeof(*vita)
-					   == VITA_KEY_END - VITA_KEY_CROSS,
-				   "one name per Vita key");
-	if(key >= VITA_KEY_CROSS && key < VITA_KEY_END)
-		return vita[key - VITA_KEY_CROSS];
-#endif
 	if(key >= 48 && key <= 57)
 		return digits[key - 48];
 	if(key >= 65 && key <= 90)
@@ -122,6 +112,15 @@ const char* input_glyph_label_for_code(int code, bool* wide) {
 			*wide = cell == INPUT_GLYPH_CELL_KEY_WIDE;
 		return pc_key_name(code - INPUT_GLYPH_PC_KEY_BASE);
 	}
+#ifdef VITA_UI
+	switch(code) { /* the letters in these pictures are too small to read */
+		case 14:
+		case 22: return "L";
+		case 15:
+		case 23: return "R";
+		default: return NULL;
+	}
+#else
 	switch(code) { /* Classic shoulder caps (approved-controls 10-31) */
 		case 22: return "L";
 		case 23: return "R";
@@ -129,10 +128,21 @@ const char* input_glyph_label_for_code(int code, bool* wide) {
 		case 15: return "ZR";
 		default: return NULL;
 	}
+#endif
 }
 
 int input_glyph_key(enum input_category category, int key) {
 	if(category == INPUT_CAT_NONE) {
+#ifdef VITA_UI
+		/* cells of gui/vita-controls.png, in the order of enum vita_key */
+		static const int vita[] = {0, 1, 2, 3, 22, 23, 25, 26, 27, 28,
+								   5, 6, 18, 18, 18, 18};
+		_Static_assert(sizeof(vita) / sizeof(*vita)
+						   == VITA_KEY_END - VITA_KEY_CROSS,
+					   "one cell per Vita key");
+		if(key >= VITA_KEY_CROSS && key < VITA_KEY_END)
+			return vita[key - VITA_KEY_CROSS];
+#endif
 		/* GLFW keyboard/mouse namespace, kept independent of Wii key codes.
 		 * A named key or a mouse button becomes a PC glyph code (cap + name);
 		 * a GLFW key with no name in the table keeps the generic KEY cell 42

@@ -34,6 +34,7 @@
  * 16 KB input + 16 KB output buffer and zlib's ~44 KB inflate state while an
  * entry streams; then one PNG decode (<= 256 KiB) at a time to validate. */
 
+#include "../console_words.h"
 #include "../util.h"
 #include "beta_import_internal.h"
 #include "png_write.h"
@@ -152,7 +153,7 @@ const char* bi_zip_err_str(enum bi_zip_err e) {
 		case BI_ZIP_BAD_LOCAL: return "an entry header is damaged";
 		case BI_ZIP_CORRUPT: return "it is damaged (checksum mismatch)";
 		case BI_ZIP_SINK:
-			return storage_message("the SD card write failed",
+			return storage_message("the " STORAGE_CARD " write failed",
 								   "the USB drive write failed");
 		case BI_ZIP_CANCELLED: return "cancelled";
 	}
@@ -834,7 +835,7 @@ bool bi_jar_extract_textures(const char* jar, const char* staging_dir,
 		if(!f) {
 			bi_zip_close(z);
 			ctx_fail(ctx,
-					 storage_message("Can't write %s to the SD card.",
+					 storage_message("Can't write %s to the " STORAGE_CARD ".",
 									 "Can't write %s to the USB drive."),
 					 dest, NULL);
 			return false;

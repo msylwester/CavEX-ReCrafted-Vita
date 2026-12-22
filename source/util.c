@@ -25,6 +25,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "console_words.h"
 #include "util.h"
 
 void rand_gen_seed(struct random_gen* g) {
@@ -270,7 +271,7 @@ const char* storage_other_root(void) {
 }
 
 const char* storage_device_name(void) {
-	return s_storage_device ? "USB drive" : "SD card";
+	return s_storage_device ? "USB drive" : STORAGE_CARD;
 }
 
 const char* storage_message(const char* sd, const char* usb) {

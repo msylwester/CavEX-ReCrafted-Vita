@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../console_words.h"
 #include "controller_events.h"
 
 bool controller_event_cue(enum controller_event event,
@@ -128,8 +129,12 @@ void controller_recovery_commit(struct controller_recovery* recovery,
 const char* controller_reconnect_words(enum input_category family, bool split) {
 	if(family == INPUT_CAT_GAMECUBE)
 		return "Plug the controller back in.";
+#ifdef VITA_UI
+	return "Reconnect the controller.";
+#else
 	return split ? "Press 1 and 2 on the Wii Remote."
 				 : "Press 1 and 2 together on the Wii Remote.";
+#endif
 }
 
 bool controller_recovery_card(const struct controller_recovery* recovery,

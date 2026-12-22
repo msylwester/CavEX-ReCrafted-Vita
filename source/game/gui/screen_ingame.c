@@ -2530,6 +2530,7 @@ float angle = daytime_celestial_angle(day_ticks / 24000.0f);
 	// 0 = a controller answered. PC builds have no WPAD and print the same
 	// -99 sentinel the telemetry heartbeat uses. Debug-overlay-gated only
 	// (this whole block is `if(gstate.debug_overlay)`), never the normal HUD.
+#ifndef VITA_UI
 	{
 		int wpad_probe0 =
 #ifdef PLATFORM_WII
@@ -2570,6 +2571,7 @@ float angle = daytime_celestial_angle(day_ticks / 24000.0f);
 		gutil_text(4, 4 + (GFX_GUI_SCALE * 8 + 1) * 21, str, GFX_GUI_SCALE * 8,
 				   true);
 	}
+#endif
 
 	// Row 22: region-archive I/O counters (T1 measurement instrumentation,
 	// 2026-08-24 Wii-only world-load-stall investigation --

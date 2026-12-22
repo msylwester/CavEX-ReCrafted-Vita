@@ -71,6 +71,7 @@
 	from the Texture Packs screen only.
 */
 
+#include "../console_words.h"
 #include "../util.h"
 #include "beta_import.h"
 
@@ -728,7 +729,7 @@ static bool copy_pass(const bi_cand_list* l, const char* staging_dir,
 			} else {
 				snprintf(m, sizeof(m),
 						 storage_message(
-							 "Could not copy %.12s/%.48s (SD card full or "
+							 "Could not copy %.12s/%.48s (" STORAGE_CARD " full or "
 							 "write-protected?)",
 							 "Could not copy %.12s/%.48s (USB drive full or "
 							 "write-protected?)"),
@@ -894,7 +895,7 @@ int bi_sounds_import(const char* resources_dir, const char* staging_dir,
 				} else {
 					snprintf(m, sizeof(m),
 							 storage_message(
-								 "Could not write %.60s (SD card full or "
+								 "Could not write %.60s (" STORAGE_CARD " full or "
 								 "write-protected?)",
 								 "Could not write %.60s (USB drive full or "
 								 "write-protected?)"),

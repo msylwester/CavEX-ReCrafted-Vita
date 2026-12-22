@@ -38,6 +38,7 @@
  *   pointer on the button or the footer    the same action, one-press rule
  *                                          of gutil_menu_activate_decide. */
 
+#include "../../console_words.h"
 #include "../../util.h"
 #include "screen_beta_import.h"
 
@@ -327,7 +328,7 @@ static void bis_compose(int width, int height) {
 			bis_add_wrapped(line, text_w, font);
 			if(p->sounds_skipped_memory > 0) {
 				snprintf(line, sizeof(line),
-					"%d sounds were skipped: the Wii ran out of memory. Your jar is fine.",
+					"%d sounds were skipped: the " CONSOLE_NAME " ran out of memory. Your jar is fine.",
 					p->sounds_skipped_memory);
 				bis_add_wrapped(line, text_w, font);
 			}

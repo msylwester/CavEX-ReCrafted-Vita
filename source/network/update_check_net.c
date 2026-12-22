@@ -21,6 +21,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include "../console_words.h"
 #include "update_check_net.h"
 
 #include "../config.h"
@@ -1503,7 +1504,7 @@ bool update_apply_start_manifest(const struct update_manifest* manifest) {
 	s_apply_last.state = UPDATE_APPLY_DOWNLOADING;
 	s_apply_last.bytes_total = manifest->dol_size;
 	snprintf(s_apply_last.message, sizeof(s_apply_last.message),
-			 "Waiting for Wii network...");
+			 "Waiting for " CONSOLE_NAME " network...");
 	update_apply_publish_progress(&s_apply_last);
 #else
 	apply_spawn_worker();
@@ -1565,7 +1566,7 @@ void update_apply_poll(void) {
 			s_apply_phase = APPLY_PHASE_IDLE;
 			s_apply_last.state = UPDATE_APPLY_ERR_NET;
 			snprintf(s_apply_last.message, sizeof(s_apply_last.message),
-					 "Wii network unavailable.");
+					 CONSOLE_NAME " network unavailable.");
 			update_apply_publish_progress(&s_apply_last);
 		}
 		return;

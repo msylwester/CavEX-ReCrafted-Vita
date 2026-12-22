@@ -23,6 +23,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
+#include "../../console_words.h"
 #include "../../config.h"
 #include "../../graphics/gfx_settings.h"
 #include "../../graphics/gui_util.h"
@@ -1132,7 +1133,7 @@ static void title_draw_update_modal(const struct title_canvas* c) {
 		} else if(prog.state == UPDATE_APPLY_INSTALLING) {
 			head = "Step 3 of 3: Install";
 			snprintf(body0, sizeof(body0),
-					 "Do not turn off the Wii or take out the SD card.");
+					 "Do not turn off the " CONSOLE_NAME " or take out the " STORAGE_CARD ".");
 		} else if(prog.state == UPDATE_APPLY_DONE_RESTART) {
 			head = "All done!";
 			if(info.done_restart) {
@@ -1145,7 +1146,7 @@ static void title_draw_update_modal(const struct title_canvas* c) {
 		} else if(prog.state == UPDATE_APPLY_ERR_NET) {
 			head = "Nothing changed.";
 			snprintf(body0, sizeof(body0),
-					 "You are still on %s. Check the Wii's internet and try "
+					 "You are still on %s. Check the " CONSOLE_NAME "'s internet and try "
 					 "again.",
 					 old_ver);
 		} else if(prog.state == UPDATE_APPLY_ERR_HASH
@@ -1158,7 +1159,7 @@ static void title_draw_update_modal(const struct title_canvas* c) {
 		} else if(prog.state == UPDATE_APPLY_ERR_IO) {
 			head = "Nothing changed.";
 			snprintf(body0, sizeof(body0),
-					 "You are still on %s. Check the SD card is not locked or "
+					 "You are still on %s. Check the " STORAGE_CARD " is not locked or "
 					 "full.",
 					 old_ver);
 		} else {
@@ -1203,7 +1204,7 @@ static void title_draw_update_modal(const struct title_canvas* c) {
 		if(has_manifest
 		   && (manifest.manual_only || manifest.manual_update_required)) {
 			snprintf(status_str, sizeof(status_str),
-					 "Use a computer to put it on the SD card.");
+					 "Use a computer to put it on the " STORAGE_CARD ".");
 		} else if(!update_apply_available()) {
 			snprintf(status_str, sizeof(status_str),
 					 "This copy can't update itself. Use a computer.");
@@ -1219,7 +1220,7 @@ static void title_draw_update_modal(const struct title_canvas* c) {
 				 "Update cancelled. Nothing changed.");
 	} else if(is_waiting) {
 		snprintf(status_str, sizeof(status_str),
-				 "Waiting for the Wii network...");
+				 "Waiting for the " CONSOLE_NAME " network...");
 	} else if(is_connecting) {
 		snprintf(status_str, sizeof(status_str),
 				 "Connecting to the update server...");
@@ -1256,7 +1257,7 @@ static void title_draw_update_modal(const struct title_canvas* c) {
 					 "The download was damaged.");
 		else if(prog.state == UPDATE_APPLY_ERR_IO)
 			snprintf(status_str, sizeof(status_str),
-					 "Could not write to the SD card.");
+					 "Could not write to the " STORAGE_CARD ".");
 		else
 			snprintf(status_str, sizeof(status_str),
 					 "This copy can't update itself. Use a computer.");

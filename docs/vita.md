@@ -42,6 +42,12 @@ splits a stack, Select changes tab. Touching a button also selects it.
 The buttons are set in `config_vita.json` with the codes from
 `source/platform/vita/vita_keys.h`.
 
+## Credits
+The button icons on screen are by Nicolae (Xelu) Berbece (@xelubest, Those
+Awesome Guys), from "Xelu's FREE Controller & Keyboard Prompts",
+<https://thoseawesomeguys.com/prompts/>, CC0 1.0. The boot credits name the
+author too. All other credits are in `NOTICE`, which is in the VPK.
+
 ## Build
 Install [VitaSDK](https://vitasdk.org) with vitaGL and set `VITASDK`, then:
 
@@ -75,6 +81,11 @@ console.
   `-DDISPLAYLIST_COMPACT` draws the same way, for comparing pictures.
 - **Shaders** are Cg copies in `source/platform/vita/shaders.h`. Change them
   together with `resources/*.shader`.
+- **Button icons and words:** `VITA_UI` (`source/console_words.h`) picks the Vita
+  button pictures and says "Vita" and "memory card" where the Wii build says
+  "Wii" and "SD card". A PC build with `-DVITA_UI` shows the same, for pictures
+  of the menus. Files in `vita/assets/` replace those of the same name in
+  `assets/`. `vita/button-icons/build_sheet.py` makes the sheet of buttons.
 - **Not there yet:** analog walking speed, the untinted colour of the holiday
   leaf lights (the leaves stay plain). Multiplayer is untested.
 

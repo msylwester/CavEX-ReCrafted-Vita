@@ -57,6 +57,7 @@ Maintainer notes (status `ok`, but confirm):
 | controls.png | 1 | `tools/gen_cc0_controls.py`; GameCube cells by Sol | CC0-1.0 | none | ok |
 | approved-controls.png | 1 | WiiBrew users (cells 0-31, except project-own blank Classic keycaps 14, 15, 22, 23) | not stated on wiibrew.org | credited in `NOTICE` and here (maintainer 2026-10-22, 2026-10-30) | credited-licence-unstated |
 | vita-button-icons (`vita/button-icons/*.png`) | 19 | Nicolae (Xelu) Berbece, "Xelu's FREE Controller & Keyboard Prompts", https://thoseawesomeguys.com/prompts/ | CC0-1.0 | none; credited in `NOTICE` and `README.md` | ok |
+| vita-controls.png (`vita/assets/gui/`) | 1 | the icons above, scaled by `vita/button-icons/build_sheet.py`; cells 44-49 are project-own art from `approved-controls.png` | CC0-1.0; cells 44-49 GPL-3.0-or-later | none; credited in `NOTICE` and `README.md` | ok |
 | controller-pictures.png | 1 | CaveWii team drawings, 2026-10-29 | GPL-3.0-or-later | none | ok |
 | icon.png (CAVEX logo) | 1 | CaveWii project original | GPL-3.0-or-later | none | ok |
 | tools/pack_helper/art (computer.png/.ico app icon, logo.png) | 3 | CaveWii project: icon derived from icon.png (CAVEX wordmark), no Mojang art | GPL-3.0-or-later | none | ok |

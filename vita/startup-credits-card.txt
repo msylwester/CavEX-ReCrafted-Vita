@@ -1,0 +1,7 @@
+card
+text 227 146 16 F5EEE3 PS Vita button icons
+text 161 178 24 FF982D Nicolae (Xelu) Berbece
+text 223 218 16 F5EEE3 Those Awesome Guys
+text 113 274 16 F5EEE3 Xelu's FREE Controller & Keyboard Prompts
+text 172 296 16 F5EEE3 thoseawesomeguys.com/prompts
+text 285 318 16 F5EEE3 CC0 1.0

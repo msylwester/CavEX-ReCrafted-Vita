@@ -917,6 +917,7 @@ static void screen_pause_render2D(struct screen* s, int width, int height) {
 	 * prompt frame, so its glyphs change on the same frame. */
 	struct input_player_frame f;
 	input_prompt_frame(0, &f);
+#ifndef VITA_UI /* only one controller there, so no badge for it */
 	ptime_t now = time_get();
 	(void)pause_badge_observe(&badge, pause_badge_category(&f), now);
 	struct input_device device = {0};
@@ -924,6 +925,7 @@ static void screen_pause_render2D(struct screen* s, int width, int height) {
 	pause_lock_badge_draw(pause_lock_badge(0, 0, width, height),
 						  controller_picture_of(device, f.category), NULL,
 						  pause_badge_glow(&badge, now));
+#endif
 
 	/* Status line: while an unload is in flight or has just failed, the
 	 * outcome (the world-save error keeps its own words: the server's

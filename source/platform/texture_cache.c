@@ -93,7 +93,7 @@ static const struct tex_slot s_slots[] = {
 	S(texture_menu_background, "gui/menu-background.png", TEX_FMT_RGBA16),
 	S(texture_title_logo, "gui/title-logo.png", TEX_FMT_RGBA32),
 	S(texture_menu_reception, "gui/reception.png", TEX_FMT_RGBA16),
-	S(texture_approved_controls, "gui/approved-controls.png", TEX_FMT_RGBA32),
+	S(texture_approved_controls, TEX_CONTROLS_SHEET, TEX_FMT_RGBA32),
 	S(texture_controller_pictures, "gui/controller-pictures.png",
 	  TEX_FMT_RGBA32),
 	S(texture_pointer, "pointer.png", TEX_FMT_RGBA16),
