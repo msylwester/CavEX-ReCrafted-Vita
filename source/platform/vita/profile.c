@@ -45,6 +45,9 @@ static const char* const names[VITA_PROFILE_SECTIONS] = {
 };
 
 static uint64_t sums[VITA_PROFILE_SECTIONS];
+static uint32_t frame[VITA_PROFILE_SECTIONS]; /* the frame in progress */
+static uint32_t slowest[VITA_PROFILE_SECTIONS]; /* since the last print */
+static uint32_t slowest_work;
 static unsigned current;
 static uint64_t since;
 
@@ -59,31 +62,55 @@ static uint32_t swaps; /* written by the main thread, read by the watch thread *
 
 void vita_profile_section(unsigned section) {
 	uint64_t now = sceKernelGetProcessTimeWide();
-	if(since)
+	if(since) {
 		sums[current] += now - since;
+		frame[current] += (uint32_t)(now - since);
+	}
 	since = now;
 	current = section < VITA_PROFILE_SECTIONS ? section : WDM_IDLE;
 }
 
-void vita_profile_print(unsigned frames) {
-	char line[640];
+void vita_profile_frame(uint32_t work_us) {
+	if(work_us > slowest_work) {
+		slowest_work = work_us;
+		memcpy(slowest, frame, sizeof(slowest));
+	}
+	memset(frame, 0, sizeof(frame));
+}
+
+/* The sections that take at least min_ms, each with its time. */
+static void list_sections(char* line, size_t size, const double* ms,
+						  double min_ms) {
 	size_t used = 0;
+	line[0] = 0;
 	for(unsigned k = 0; k < VITA_PROFILE_SECTIONS; k++) {
-		const double ms = sums[k] / 1e3 / frames;
-		if(ms < 0.05)
+		if(ms[k] < min_ms)
 			continue;
-		int n = snprintf(line + used, sizeof(line) - used, "%s%s %.1f",
-						 used ? ", " : "", names[k] ? names[k] : "unnamed", ms);
-		if(n < 0 || (size_t)n >= sizeof(line) - used)
+		int n = snprintf(line + used, size - used, "%s%s %.1f",
+						 used ? ", " : "", names[k] ? names[k] : "unnamed",
+						 ms[k]);
+		if(n < 0 || (size_t)n >= size - used)
 			break;
 		used += (size_t)n;
 	}
-	line[used] = 0;
+}
+
+void vita_profile_print(unsigned frames) {
+	char line[640];
+	double ms[VITA_PROFILE_SECTIONS];
+	for(unsigned k = 0; k < VITA_PROFILE_SECTIONS; k++)
+		ms[k] = sums[k] / 1e3 / frames;
+	list_sections(line, sizeof(line), ms, 0.05);
 	memset(sums, 0, sizeof(sums));
 	static unsigned sent;
 	printf("[time] ms per frame: %s; %d chunk meshes in the queue, %u sent\n", line,
 		   chunk_mesher_pending(), chunk_mesher_sent - sent);
 	sent = chunk_mesher_sent;
+	for(unsigned k = 0; k < VITA_PROFILE_SECTIONS; k++)
+		ms[k] = slowest[k] / 1e3;
+	list_sections(line, sizeof(line), ms, 1.0);
+	printf("[slowest] frame of %.1f ms: %s\n", slowest_work / 1e3, line);
+	slowest_work = 0;
 	if(gpu_samples)
 		printf("[gpu] %.1f ms per frame (%u measured)\n",
 			   gpu_sum / 1e3 / gpu_samples, gpu_samples);

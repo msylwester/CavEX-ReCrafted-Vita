@@ -82,13 +82,17 @@ console.
 Every ten seconds the log has a line like this:
 
 ```
-[frames] 59.9 fps, 3 of 600 late, cpu 7.1 ms (max 15.2), 310 chunk draws, ...
+[frames] 59.9 fps, 0 pictures shown twice, 3 of 600 late, cpu 7.1 ms (max 15.2), 310 chunk draws, ...
 ```
 
 `late` counts frames that missed 60 FPS. `cpu` is the main thread's work per
 frame, without the wait for the screen. When it is well under 16 ms and frames
 are still late, the GPU is the limit: lower the render distance or use fast
 graphics.
+
+"Pictures shown twice" are the hitches one can see. A late frame often still
+makes its refresh, because a finished one is waiting. The `[slowest]` line splits
+the longest frame of those ten seconds.
 
 The `[time]` line after it splits a frame of the main thread by step, in
 milliseconds. `wait for gpu` is the time until the screen can be updated again.

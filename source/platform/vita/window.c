@@ -123,6 +123,7 @@ static void frame_log(uint32_t work_us, uint32_t frame_us) {
 	static uint64_t work_sum, frame_sum, calls_sum, tris_sum;
 	uint32_t calls, tris;
 	displaylist_frame_counters_get(&calls, &tris);
+	vita_profile_frame(work_us);
 	frames++;
 	late += frame_us > 17500;
 	work_sum += work_us;
@@ -133,12 +134,15 @@ static void frame_log(uint32_t work_us, uint32_t frame_us) {
 		work_max = work_us;
 	if(frame_sum < FRAME_LOG_US)
 		return;
+	/* A late frame often still makes it, because a finished one is waiting. These
+	 * are the refreshes that showed the same picture again. */
+	const int repeated = (int)(frame_sum * 59.94 / 1e6 + 0.5) - (int)frames;
 
 	struct mallinfo heap = mallinfo();
-	printf("[frames] %.1f fps, %u of %u late, cpu %.1f ms (max %.1f), "
+	printf("[frames] %.1f fps, %d pictures shown twice, %u of %u late, cpu %.1f ms (max %.1f), "
 		   "%u chunk draws, %u triangles, heap %d MB, meshes %u MB, gpu memory free %u + %u "
 		   "MB\n",
-		   frames * 1e6 / frame_sum, (unsigned)late, (unsigned)frames,
+		   frames * 1e6 / frame_sum, repeated > 0 ? repeated : 0, (unsigned)late, (unsigned)frames,
 		   work_sum / 1e3 / frames, work_max / 1e3,
 		   (unsigned)(calls_sum / frames), (unsigned)(tris_sum / frames),
 		   heap.uordblks >> 20, (unsigned)(displaylist_batch_bytes() >> 20),
