@@ -36,12 +36,25 @@
 #include "../input.h"
 #include "../texture.h"
 #ifdef PLATFORM_VITA
+#include "../../daytime.h"
 #include "../vita/shaders.h"
+#include <vitashark.h>
 #define GFX_VERTEX_SHADER GL_CG_VERTEX_SHADER_EXT
 #define GFX_FRAGMENT_SHADER GL_CG_FRAGMENT_SHADER_EXT
 #else
 #define GFX_VERTEX_SHADER GL_VERTEX_SHADER
 #define GFX_FRAGMENT_SHADER GL_FRAGMENT_SHADER
+#endif
+
+#ifdef PLATFORM_VITA
+static bool vita_light_fallback; /* vita_vertex_shader_fallback is in use */
+
+/* vitaGL is built without its shader log; take the messages at the source. */
+static void vita_shader_log(const char* msg, shark_log_level level, int line) {
+	fprintf(stderr, "[gfx] shader compiler: %s, line %d: %s\n",
+			level == SHARK_LOG_ERROR ? "error" : "note", line,
+			msg ? msg : "(no text)");
+}
 #endif
 
 // CR-07 (docs/audit_2026-08-20_code_review.md): this used to only PRINT the
@@ -277,7 +290,18 @@ bool gfx_setup() {
 	}
 
 	GLuint program = 0;
+#ifdef PLATFORM_VITA
+	shark_install_log_cb(vita_shader_log);
+#endif
 	bool shader_ok = create_shader(vertex, fragment, &program);
+#ifdef PLATFORM_VITA
+	if(!shader_ok) {
+		fprintf(stderr, "[gfx] trying the fallback vertex shader\n");
+		vita_light_fallback = true;
+		shader_ok
+			= create_shader(vita_vertex_shader_fallback, fragment, &program);
+	}
+#endif
 	free(vertex);
 	free(fragment);
 	if(!shader_ok) {
@@ -348,8 +372,20 @@ void gfx_update_light(float daytime, float rain_strength, float thunder_strength
 					   light_lookup);
 
 #ifdef PLATFORM_VITA
-	/* packed four to a float4, see vita/shaders.h */
-	glUniform4fv(glGetUniformLocation(shader_prog, "lighting"), 64, colors);
+	/* The shader does the table lookup itself, see vita/shaders.h. */
+	GLint levels = glGetUniformLocation(shader_prog, "lighting");
+	if(vita_light_fallback) {
+		glUniform1fv(levels, 16, light_lookup);
+	} else {
+		float wide[16][4];
+		for(int k = 0; k < 16; k++)
+			for(int c = 0; c < 4; c++)
+				wide[k][c] = light_lookup[k];
+		glUniform4fv(levels, 16, &wide[0][0]);
+	}
+	glUniform1f(glGetUniformLocation(shader_prog, "sky_subtract"),
+				(float)daytime_skylight_subtracted(daytime, rain_strength,
+												   thunder_strength));
 #else
 	glUniform1fv(glGetUniformLocation(shader_prog, "lighting"), 256, colors);
 #endif
