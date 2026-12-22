@@ -5863,17 +5863,19 @@ static struct tex_gfx* bake_job_texture(void) {
  return s_bg_nether ? &texture_nether_background : &texture_menu_background;
 }
 /* hw1102c: the job polls this every frame; re-hashing the cached 1.1 MB
- * PNG on the SD card each frame ran the Wii title at ~2 fps. Keep the beach
- * answer per pack until Apply, or this job publishes or reloads. */
+ * PNG on the SD card each frame ran the Wii title at ~2 fps. Keep the answers
+ * per pack until Apply, or this job publishes or reloads. The Nether's too:
+ * without it a Vita title ran at 1 fps once that picture was made. */
 static char s_bg_state_pack[700];
-static int s_bg_state_beach = -1;
+static int s_bg_state_beach = -1, s_bg_state_nether = -1;
 static void bake_job_invalidate(void) {
- s_bg_state_beach = -1;
+ s_bg_state_beach = s_bg_state_nether = -1;
 }
 static int bake_job_state(void) {
  const char* pack = bake_job_pack();
  if(s_bg_state_beach < 0 || strncmp(s_bg_state_pack, pack, sizeof(s_bg_state_pack))) {
   s_bg_state_beach = tex_scene_backdrop_state_of(pack, false);
+  s_bg_state_nether = -1;
   snprintf(s_bg_state_pack, sizeof(s_bg_state_pack), "%s", pack);
  }
  int beach = s_bg_state_beach;
@@ -5887,7 +5889,10 @@ static int bake_job_state(void) {
   * shipped nether-background.png use the tiled netherrack fallback on Wii. */
  s_bg_nether = false;
 #endif
- return s_bg_nether ? tex_scene_backdrop_state_of(bake_job_pack(), true) : beach;
+ if(!s_bg_nether) return beach;
+ if(s_bg_state_nether < 0)
+  s_bg_state_nether = tex_scene_backdrop_state_of(pack, true);
+ return s_bg_state_nether;
 }
 /* A bake that SUCCEEDED but could not be saved to the SD card (texture.c
  * publish: ALLOC 3 encode workspace, DIR 4, OPEN 5, WRITE 6, CLOSE 7,
@@ -5945,7 +5950,7 @@ static bool bake_job_upload_pixels(const uint8_t* rgba) {
 	return ok && bake_job_texture()->data != NULL;
 }
 static int bake_job_publish(const uint8_t* rgba) {
-	s_bg_state_beach = -1; /* the cache files are about to change */
+	bake_job_invalidate(); /* the cache files are about to change */
 	int r = tex_scene_backdrop_publish(bake_job_pack(), rgba, BACKDROP_BAKE_OUT_W,
 								 BACKDROP_BAKE_OUT_H, s_bg_nether);
 	s_bg_pixels_uploaded = false;
@@ -5970,7 +5975,7 @@ static const char* bake_job_publish_reason(int r) {
 										  : tex_backdrop_publish_reason(r);
 }
 static void bake_job_reload(void) {
-	s_bg_state_beach = -1;
+	bake_job_invalidate();
 	if(s_bg_pixels_uploaded) { /* already on the GPU from the pixels */
 		s_bg_pixels_uploaded = false;
 		return;
