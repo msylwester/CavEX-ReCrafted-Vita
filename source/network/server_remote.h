@@ -50,7 +50,7 @@ enum server_remote_state {
  * sees both -- carries a _Static_assert that the two agree. The minimum is
  * the smallest radius that still leaves the player a full 5x5 column
  * neighbourhood (the safe core readiness needs, design section 2.6). */
-#ifdef PLATFORM_PC
+#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
 #define SERVER_REMOTE_ADMIT_RADIUS_MAX 10
 #else
 #define SERVER_REMOTE_ADMIT_RADIUS_MAX 5
@@ -82,7 +82,7 @@ enum server_remote_state {
  * SERVER_REMOTE_ADMIT_RADIUS_MAX for anyone who wants to spend the carve
  * differently, and the memory gate in server_remote_chunks.c protects the
  * mesh reserve whatever radius is configured. */
-#ifdef PLATFORM_PC
+#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
 #define SERVER_REMOTE_ADMIT_RADIUS_DEFAULT 10
 #else
 #define SERVER_REMOTE_ADMIT_RADIUS_DEFAULT 4

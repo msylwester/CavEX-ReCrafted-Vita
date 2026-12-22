@@ -1,0 +1,100 @@
+{
+    "paths": {
+        "texturepack": "assets",
+        "worlds": "saves"
+    },
+    "input": {
+        "player_forward": [
+            302
+        ],
+        "player_backward": [
+            303
+        ],
+        "player_left": [
+            304
+        ],
+        "player_right": [
+            305
+        ],
+        "player_jump": [
+            290
+        ],
+        "player_sneak": [
+            291
+        ],
+        "item_action_left": [
+            295
+        ],
+        "item_action_right": [
+            294
+        ],
+        "scroll_left": [
+            298
+        ],
+        "scroll_right": [
+            299
+        ],
+        "player_drop": [
+            297
+        ],
+        "chat": [
+            296
+        ],
+        "open_inventory": [
+            293
+        ],
+        "inventory": [
+            291,
+            293
+        ],
+        "open_menu": [
+            300
+        ],
+        "debug_overlay": [
+            301
+        ],
+        "screenshot": [],
+        "gui_up": [
+            296,
+            302
+        ],
+        "gui_down": [
+            297,
+            303
+        ],
+        "gui_left": [
+            298,
+            304
+        ],
+        "gui_right": [
+            299,
+            305
+        ],
+        "gui_click": [
+            290,
+            1000
+        ],
+        "gui_click_alt": [],
+        "gui_split": [
+            292
+        ],
+        "gui_drop": [
+            294
+        ],
+        "gui_quick_move": [
+            295
+        ],
+        "gui_page": [
+            301
+        ],
+        "gui_page_swap": [],
+        "gui_previous": []
+    },
+    "debug": {
+        "overlay": "off"
+    },
+    "audio": {
+        "enabled": "on",
+        "volume": 100
+    }
+}

@@ -7812,7 +7812,12 @@ static bool s_rpc_pack_tail_open;
 static uint32_t s_rpc_packs, s_rpc_packed_records;
 /* The pack must fit the union that already existed: the envelope (the inbox
  * slots and every ring entry) does not grow. 792 B host and Wii alike. */
-_Static_assert(sizeof(struct client_rpc) == 792,
+#ifdef PLATFORM_VITA /* 32-bit pointers with 8-byte aligned doubles */
+#define CLIENT_RPC_BYTES 784
+#else
+#define CLIENT_RPC_BYTES 792
+#endif
+_Static_assert(sizeof(struct client_rpc) == CLIENT_RPC_BYTES,
 	"CRPC_SET_BLOCK_PACK must not grow struct client_rpc");
 _Static_assert(sizeof(union crpc_pack_record) == sizeof(struct crpc_set_block),
 	"a CRPC_SPAWN_ITEM / other pack record must fit a CRPC_SET_BLOCK record");

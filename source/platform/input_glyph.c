@@ -3,6 +3,10 @@
 
 #include <string.h>
 
+#ifdef PLATFORM_VITA
+#include "vita/vita_keys.h"
+#endif
+
 /* GLFW 3 key codes (glfw3.h GLFW_KEY_*) to the name drawn on the cap. Names
  * stay ASCII so every pack font can draw them; arrows are words because the
  * Beta font has no arrow glyphs. */
@@ -19,6 +23,17 @@ static const char* pc_key_name(int key) {
 	static const char* const keypad[]
 		= {"Num0", "Num1", "Num2", "Num3", "Num4",
 		   "Num5", "Num6", "Num7", "Num8", "Num9"};
+#ifdef PLATFORM_VITA
+	/* order of enum vita_key (vita/vita_keys.h) */
+	static const char* const vita[]
+		= {"X", "O", "Sq", "Tri", "L", "R", "Up", "Down", "Left", "Right",
+		   "Start", "Select", "LS", "LS", "LS", "LS"};
+	_Static_assert(sizeof(vita) / sizeof(*vita)
+					   == VITA_KEY_END - VITA_KEY_CROSS,
+				   "one name per Vita key");
+	if(key >= VITA_KEY_CROSS && key < VITA_KEY_END)
+		return vita[key - VITA_KEY_CROSS];
+#endif
 	if(key >= 48 && key <= 57)
 		return digits[key - 48];
 	if(key >= 65 && key <= 90)

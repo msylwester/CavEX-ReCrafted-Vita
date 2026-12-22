@@ -626,6 +626,7 @@ static void input_text_key_callback(GLFWwindow* w, int key, int scancode,
 }
 
 void input_text_enable(bool enable) {
+#ifndef PLATFORM_VITA /* no keyboard: the on-screen keyboard stays in charge */
 	if(enable && !input_text_callbacks_registered && window != NULL) {
 		/* Nothing else registers these callbacks (the rest of the input
 		 * layer polls); still, GLFW returns the previous one -- assert the
@@ -639,6 +640,7 @@ void input_text_enable(bool enable) {
 		(void)prev_key;
 		input_text_callbacks_registered = true;
 	}
+#endif
 
 	/* Leaving a text screen: keys the screen consumed through the queue
 	 * must be RELEASED before they can drive IB actions again. The GLFW

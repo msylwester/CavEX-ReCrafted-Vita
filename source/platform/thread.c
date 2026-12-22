@@ -24,6 +24,10 @@ tps_callback thread_tps_observe;
 
 #include "thread.h"
 #include "time.h"
+#ifdef PLATFORM_VITA
+#include <errno.h>
+#include "vita/boot.h"
+#endif
 #include "g9_probe.h"
 #include "g9_capture.h"
 #include "g9_worst_tick.h"
@@ -116,7 +120,7 @@ static uint32_t stripe_thread_id(void) {
 #else
 	/* pthread_t is opaque; this stable diagnostic token needs no OS query. */
 	uintptr_t native = (uintptr_t)pthread_self();
-	uint32_t id = (uint32_t)(native ^ (native >> 32));
+	uint32_t id = (uint32_t)(native ^ ((uint64_t)native >> 32));
 #endif
 	return id ? id : UINT32_MAX;
 }
@@ -1435,13 +1439,54 @@ bool thread_main_context_snapshot(struct thread_saved_context* out) {
 	return false;
 }
 
+#ifdef PLATFORM_VITA
+/* The SDK's default pthread stack is a few KB, and a thread keeps the core and
+ * priority it was born with, so each worker starts through this trampoline. */
+#define VITA_THREAD_STACK (512 * 1024)
+struct vita_thread_start {
+	void* (*entry)(void* arg);
+	void* arg;
+	uint8_t priority;
+};
+
+static void* vita_thread_main(void* user) {
+	struct vita_thread_start start = *(struct vita_thread_start*)user;
+	free(user);
+	vita_thread_configure(start.priority);
+	return start.entry(start.arg);
+}
+
+static int vita_pthread_create(pthread_t* native, void* (*entry)(void* arg),
+							   void* arg, uint8_t priority) {
+	struct vita_thread_start* start = malloc(sizeof(*start));
+	if(!start)
+		return ENOMEM;
+	*start = (struct vita_thread_start) {entry, arg, priority};
+	pthread_attr_t attr;
+	int result = pthread_attr_init(&attr);
+	if(result == 0) {
+		result = pthread_attr_setstacksize(&attr, VITA_THREAD_STACK);
+		if(result == 0)
+			result = pthread_create(native, &attr, vita_thread_main, start);
+		pthread_attr_destroy(&attr);
+	}
+	if(result != 0)
+		free(start);
+	return result;
+}
+#endif
+
 bool thread_create(struct thread* t, void* (*entry)(void* arg), void* arg,
 				   uint8_t priority) {
 	assert(t && entry);
 	if(!t || !entry)
 		return false;
 	t->created = false;
+#ifdef PLATFORM_VITA
+	int result = vita_pthread_create(&t->native, entry, arg, priority);
+#else
 	int result = pthread_create(&t->native, NULL, entry, arg);
+#endif
 	if(result != 0) {
 		__atomic_fetch_add(&thread_create_failures, 1, __ATOMIC_RELAXED);
 		fprintf(stderr, "[thread] pthread_create failed: %d\n", result);
@@ -1466,7 +1511,7 @@ void thread_join(struct thread* t) {
 #endif
 #line 1274
 		uintptr_t native = (uintptr_t)t->native;
-		uint32_t id = (uint32_t)(native ^ (native >> 32));
+		uint32_t id = (uint32_t)(native ^ ((uint64_t)native >> 32));
 		g9_thread_joined(id ? id : UINT32_MAX);
 		t->created = false;
 	}
@@ -1673,7 +1718,11 @@ bool thread_spawn_disposable(struct thread* t, void* (*entry)(void* arg),
 	(void)priority;
 	t->created = false;
 	pthread_t native;
+#ifdef PLATFORM_VITA
+	if(vita_pthread_create(&native, entry, arg, priority) != 0) {
+#else
 	if(pthread_create(&native, NULL, entry, arg) != 0) {
+#endif
 		__atomic_fetch_add(&thread_create_failures, 1, __ATOMIC_RELAXED);
 		fprintf(stderr, "[thread] disposable pthread_create failed\n");
 		return false;

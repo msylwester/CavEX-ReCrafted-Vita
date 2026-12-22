@@ -94,7 +94,9 @@ uint32_t displaylist_block_bad_free_count(void) {
 }
 
 /* newlib hides usleep under strict C99, as in thread.c/gfx.c. */
+#ifndef PLATFORM_VITA /* its unistd.h declares it, with another type */
 int usleep(unsigned int);
+#endif
 static void dl_lock(void) {
 	while(__atomic_exchange_n(&s_retire_lock, 1, __ATOMIC_ACQUIRE))
 		usleep(200);
@@ -398,6 +400,20 @@ carve_callback displaylist_carve_observe;
 // `*(float*)` store to such an address is misaligned-access UB (UBSan halts the CI ASan
 // soak; x86 tolerates it at runtime). Access through aligned(1) types so gcc emits a
 // safe unaligned load/store -- the bytes written are byte-identical to before.
+/* Vertex layout: position 3 x float, light 2 x u8, [tint 3 x u8], texcoord
+ * 2 x float. The Vita's GPU fetches floats from 4-byte aligned addresses, so
+ * its build pads the light and the tint to 4 bytes each. */
+#ifdef PLATFORM_VITA
+#define DL_LIGHT_BYTES 4
+#define DL_TINT_BYTES 4
+#else
+#define DL_LIGHT_BYTES 2
+#define DL_TINT_BYTES 3
+#endif
+#define DL_TINT_OFFSET (12 + DL_LIGHT_BYTES)
+#define DL_TEX_OFFSET(tinted) (DL_TINT_OFFSET + ((tinted) ? DL_TINT_BYTES : 0))
+#define DL_STRIDE(tinted) (DL_TEX_OFFSET(tinted) + 8)
+
 typedef float cw_unaligned_f32 __attribute__((aligned(1)));
 typedef uint16_t cw_unaligned_u16 __attribute__((aligned(1)));
 typedef int16_t cw_unaligned_i16 __attribute__((aligned(1)));
@@ -514,7 +530,7 @@ void displaylist_init_presized(struct displaylist* l, size_t vertices,
 	// way the Wii one is densified rather than dropping the snap -- dropping it
 	// also drops the only PC-visible signal the change has.
 	size_t prior_bytes = displaylist_rung_pc(
-		prior_index * (size_t)(tinted ? 25 : 22));
+		prior_index * (size_t)DL_STRIDE(tinted));
 	if(prior_bytes > l->length)
 		l->length = prior_bytes;
 	carve_note(displaylist_carve_observe, CARVE_BEGIN, 0, 0, 0, 0);
@@ -592,7 +608,7 @@ void displaylist_finalize(struct displaylist* l, uint16_t vtxcnt) {
 	// where the bug actually was -- displaylist_init_presized above, which sized
 	// a rebuild to an exact prior byte count -- and that is also the path the
 	// split harness measures (compaction is off by default there).
-	size_t used = (size_t)vtxcnt * (l->tinted ? 25 : 22);
+	size_t used = (size_t)vtxcnt * DL_STRIDE(l->tinted);
 	if(displaylist_compact_enabled() && used && used < l->length) {
 		void* compact = census_list_realloc(l, used);
 		if(compact) { l->data = compact; l->length = used; }
@@ -600,7 +616,7 @@ void displaylist_finalize(struct displaylist* l, uint16_t vtxcnt) {
 
 	carve_note(displaylist_carve_observe, CARVE_BEGIN, 0, 0, 0, 0);
 	carve_note(displaylist_carve_observe, CARVE_FINAL, l->data, l,
-		(size_t)vtxcnt * (l->tinted ? 25 : 22),
+		(size_t)vtxcnt * DL_STRIDE(l->tinted),
 		35 + (size_t)vtxcnt * (l->tinted ? 12 : 9));
 	carve_note(displaylist_carve_observe, CARVE_END, 0, 0, 0, 0);
 	l->index = vtxcnt;
@@ -620,7 +636,7 @@ void displaylist_pos(struct displaylist* l, int16_t x, int16_t y, int16_t z) {
 		}
 	}
 
-	if(l->index + (l->tinted ? 25 : 22) > l->length) {
+	if(l->index + DL_STRIDE(l->tinted) > l->length) {
 		// realloc-on-failure keeps the old buffer + returns NULL -- use a temp so we
 		// don't null (and leak) l->data, then drop the list. (Same bug class as stack.)
 		void* nd = census_list_realloc(l, l->length * 2);
@@ -648,12 +664,19 @@ void displaylist_color(struct displaylist* l, uint8_t index) {
 
 	MEM_U8(l->data, l->index++) = index % 16;
 	MEM_U8(l->data, l->index++) = index / 16;
+#ifdef PLATFORM_VITA
+	MEM_U16(l->data, l->index) = 0;
+	l->index += 2;
+#endif
 	// Per-vertex biome tint (attribute a_color) follows the light index on
 	// tinted chunk-mesh lists; untinted lists keep the original 22-byte vertex.
 	if(l->tinted) {
 		MEM_U8(l->data, l->index++) = l->tint[0];
 		MEM_U8(l->data, l->index++) = l->tint[1];
 		MEM_U8(l->data, l->index++) = l->tint[2];
+#ifdef PLATFORM_VITA
+		MEM_U8(l->data, l->index++) = 0;
+#endif
 	}
 }
 
@@ -684,7 +707,7 @@ void displaylist_vertex(struct displaylist* l, int16_t x, int16_t y, int16_t z,
 		}
 	}
 
-	if(l->index + (l->tinted ? 25 : 22) > l->length) {
+	if(l->index + DL_STRIDE(l->tinted) > l->length) {
 		void* nd = census_list_realloc(l, l->length * 2);
 		if(!nd) {
 			l->truncated = true; // keep the old buffer (realloc didn't free it); drop
@@ -704,17 +727,23 @@ void displaylist_vertex(struct displaylist* l, int16_t x, int16_t y, int16_t z,
 	MEM_FLT(p, 8) = (float)z / 256.0F;
 	MEM_U8(p, 12) = light % 16;
 	MEM_U8(p, 13) = light / 16;
+#ifdef PLATFORM_VITA
+	MEM_U16(p, 14) = 0;
+#endif
 	if(l->tinted) {
-		MEM_U8(p, 14) = l->tint[0];
-		MEM_U8(p, 15) = l->tint[1];
-		MEM_U8(p, 16) = l->tint[2];
-		MEM_FLT(p, 17) = (float)s / 256.0F;
-		MEM_FLT(p, 21) = (float)t / 256.0F;
-		l->index += 25;
+		MEM_U8(p, DL_TINT_OFFSET) = l->tint[0];
+		MEM_U8(p, DL_TINT_OFFSET + 1) = l->tint[1];
+		MEM_U8(p, DL_TINT_OFFSET + 2) = l->tint[2];
+#ifdef PLATFORM_VITA
+		MEM_U8(p, DL_TINT_OFFSET + 3) = 0;
+#endif
+		MEM_FLT(p, DL_TEX_OFFSET(true)) = (float)s / 256.0F;
+		MEM_FLT(p, DL_TEX_OFFSET(true) + 4) = (float)t / 256.0F;
+		l->index += DL_STRIDE(true);
 	} else {
-		MEM_FLT(p, 14) = (float)s / 256.0F;
-		MEM_FLT(p, 18) = (float)t / 256.0F;
-		l->index += 22;
+		MEM_FLT(p, DL_TEX_OFFSET(false)) = (float)s / 256.0F;
+		MEM_FLT(p, DL_TEX_OFFSET(false) + 4) = (float)t / 256.0F;
+		l->index += DL_STRIDE(false);
 	}
 }
 
@@ -737,13 +766,26 @@ void displaylist_frame_counters_get(uint32_t* dlcalls, uint32_t* tris) {
 		*tris = g_frame_tris;
 }
 
+/* vitaGL draws at most 0xC000 indices (32768 quad vertices) per call and drops
+ * a larger draw, so a dense chunk list goes out in pieces there. */
+static void dl_draw_quads(size_t vertices) {
+#ifdef PLATFORM_VITA
+	const size_t limit = 32768;
+	for(size_t first = 0; first < vertices; first += limit)
+		glDrawArrays(GL_QUADS, (GLint)first,
+			(GLsizei)(vertices - first < limit ? vertices - first : limit));
+#else
+	glDrawArrays(GL_QUADS, 0, (GLsizei)vertices);
+#endif
+}
+
 void displaylist_render(struct displaylist* l) {
 	assert(l);
 	if(!l->data || l->truncated) return;
 
 	// Tinted lists insert a 3-byte a_color (biome tint) between the light index
 	// and the texcoord, growing the vertex 22 -> 25 bytes.
-	int stride = l->tinted ? 25 : 22;
+	int stride = DL_STRIDE(l->tinted);
 
 	if(!l->finished) {
 		l->finished = true;
@@ -772,21 +814,21 @@ void displaylist_render(struct displaylist* l) {
 		// a_color = the biome tint, normalised 0..1; texcoord shifts by 3 bytes.
 		glEnableVertexAttribArray(1);
 		glVertexAttribPointer(1, 3, GL_UNSIGNED_BYTE, GL_TRUE, stride,
-							  (uint8_t*)(2 + 3 * sizeof(float)));
+							  (uint8_t*)(uintptr_t)DL_TINT_OFFSET);
 		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
-							  (uint8_t*)(2 + 3 + 3 * sizeof(float)));
+							  (uint8_t*)(uintptr_t)DL_TEX_OFFSET(true));
 	} else {
 		// No per-vertex tint: feed a constant white a_color so the shader's
 		// lighting*a_color multiply is a no-op for normal blocks.
 		glDisableVertexAttribArray(1);
 		glVertexAttrib4f(1, 1.0f, 1.0f, 1.0f, 1.0f);
 		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
-							  (uint8_t*)(2 + 3 * sizeof(float)));
+							  (uint8_t*)(uintptr_t)DL_TEX_OFFSET(false));
 	}
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
 	dl_submit(l);
-	glDrawArrays(GL_QUADS, 0, l->index);
+	dl_draw_quads(l->index);
 	g_frame_dlcalls++;
 	g_frame_tris += (uint32_t)(l->index / 4) * 2; // GL_QUADS: 2 tris/quad
 
@@ -808,24 +850,24 @@ void displaylist_render_immediate(struct displaylist* l, uint16_t vtxcnt) {
 	// pitch and its texcoords read out of the tint bytes. Mirror displaylist_render:
 	// same layout rule, so the piston's moved grass/leaves block draws correctly
 	// here too. (On Wii the same bug also desynced the GX FIFO -- see that backend.)
-	int stride = l->tinted ? 25 : 22;
+	int stride = DL_STRIDE(l->tinted);
 	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, l->data);
 	glVertexAttribPointer(3, 2, GL_UNSIGNED_BYTE, GL_FALSE, stride,
 						  (uint8_t*)l->data + 3 * sizeof(float));
 	if(l->tinted) {
 		glEnableVertexAttribArray(1);
 		glVertexAttribPointer(1, 3, GL_UNSIGNED_BYTE, GL_TRUE, stride,
-							  (uint8_t*)l->data + 2 + 3 * sizeof(float));
+							  (uint8_t*)l->data + DL_TINT_OFFSET);
 		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
-							  (uint8_t*)l->data + 2 + 3 + 3 * sizeof(float));
+							  (uint8_t*)l->data + DL_TEX_OFFSET(true));
 	} else {
 		glDisableVertexAttribArray(1);
 		glVertexAttrib4f(1, 1.0f, 1.0f, 1.0f, 1.0f);
 		glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
-							  (uint8_t*)l->data + 2 + 3 * sizeof(float));
+							  (uint8_t*)l->data + DL_TEX_OFFSET(false));
 	}
 
-	glDrawArrays(GL_QUADS, 0, vtxcnt);
+	dl_draw_quads(vtxcnt);
 
 	glDisableVertexAttribArray(0);
 	glDisableVertexAttribArray(3);

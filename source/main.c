@@ -296,6 +296,9 @@ static void power_quit_frame(bool remote_provider, bool local_owned) {
 #include "network/client_world_payload.h"
 #include "network/vehicle_smoke_probe.h"
 #include "platform/input_owner.h"
+#ifdef PLATFORM_VITA
+#include "platform/vita/boot.h"
+#endif
 
 /* The ONE rule for "is this local player's input driven" (the frame gate
  * below and the F1 guard share it): a connected controller frame, the
@@ -7355,6 +7358,11 @@ static bool hw_run_has_any_args(const struct hw_run_config* cfg) {
 }
 
 int main(int argc, char** argv) {
+#ifdef PLATFORM_VITA
+	/* Before anything opens a file: this sets the working directory. */
+	if(!vita_boot(CW_BUILD_ID))
+		return EXIT_FAILURE;
+#endif
 	achievement_notice_init();
 	// daytime is only (re)computed on unpaused frames (the world-time formula in
 	// the main loop) but read unconditionally for sky/fog colors -- start it at
@@ -7734,6 +7742,8 @@ int main(int argc, char** argv) {
 
 #ifdef PLATFORM_WII
 	const char* default_config = "config_wii.json";
+#elif defined(PLATFORM_VITA)
+	const char* default_config = "config_vita.json";
 #else
 	const char* default_config = "config_pc.json";
 #endif
@@ -10816,7 +10826,7 @@ resume_main_loop:
 				// screen or the entities gate [740c583 GuiIngame.updateTick].
 				chat_ring_tick(&gstate.chat_ring);
 				(void)tks_lap(fx_t, &s_fxs_win[FXS_CHAT]);
-#ifdef PLATFORM_PC
+#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
 				// CAVEWII_AGENT bridge: emit one JSON state line per 20Hz tick to
 				// stdout (no-op unless armed by the CAVEWII_AGENT=1 env). PC dev rig
 				// only; a normal build/run is byte-identical.

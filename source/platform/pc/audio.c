@@ -34,6 +34,9 @@
 
 #include <pthread.h>
 
+#ifdef PLATFORM_VITA
+#include "../vita/audio_device.h" /* the few ma_device calls used below */
+#else
 #define MA_IMPLEMENTATION
 #define MA_NO_DECODING
 #define MA_NO_ENCODING
@@ -45,6 +48,7 @@
 #pragma GCC diagnostic ignored "-Wunused-function"
 #include <miniaudio/miniaudio.h>
 #pragma GCC diagnostic pop
+#endif
 
 #define PC_AUDIO_OUT_RATE 48000 /* matches the Wii DSP 48kHz output rate */
 

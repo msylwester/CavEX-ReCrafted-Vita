@@ -203,6 +203,8 @@ Full list: [`NOTICE`](NOTICE); licence texts in [`LICENSES/`](LICENSES).
 This project branched from [jilleb/fCavEX](https://github.com/jilleb/fCavEX) at commit [`7023e0e`](https://github.com/jilleb/fCavEX/commit/7023e0e025ac5ad45e389755192e84392ee1b040) (2025-08-31), itself a fork of [xtreme8000/CavEX](https://github.com/xtreme8000/CavEX). See those repositories for the upstream commit history and authors. About 3,550 commits of CavEX: ReCrafted work followed; this public repository starts from a single clean snapshot of that work (release 0.1.0).
 
 ## Building from source
+An experimental PS Vita build is described in [`docs/vita.md`](docs/vita.md).
+
 Want to help? Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first.
 Players do not need this; the release zip is ready to play.
 - Wii: devkitPro devkitPPC plus a **patched libogc "sidecar"** (256 KB KERNEL_HEAP; recipe in [`third_party/libogc-kernel-heap/README.md`](third_party/libogc-kernel-heap/README.md)). Stock libogc starves the Wiimote. Use the `cwbuild wii-release` flow; release builds are gated (changed md5, build ID, TLS, boot-safety check).

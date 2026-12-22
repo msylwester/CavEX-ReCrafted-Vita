@@ -19,6 +19,7 @@
 
 #include <assert.h>
 #include <math.h>
+#include <stddef.h>
 
 #include "aabb.h"
 

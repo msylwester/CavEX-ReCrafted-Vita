@@ -24,7 +24,7 @@
 // that header's values by hand -- same "mirrored, if either changes keep
 // the other in step" discipline hw_run.c already applies to
 // HW_RUN_ARGS_FILE_MAX_BYTES/HW_RUN_ARGS_FILE_MAX_ARGC below.
-#ifdef PLATFORM_PC
+#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
 #define HW_RUN_FAR_VIEW_DISTANCE_MIN 10 // == server_local_state.h MAX_VIEW_DISTANCE (PC)
 #else
 #define HW_RUN_FAR_VIEW_DISTANCE_MIN 5 // == server_local_state.h MAX_VIEW_DISTANCE (Wii)
@@ -38,7 +38,7 @@ int hw_run_soak_seconds(void);
 // so each keeps its own "+K" offset from its own MIN while landing on the
 // same absolute 16: PC's +6 already lands there unchanged; Wii's moves from
 // +6 (11) to +11 (16).
-#ifdef PLATFORM_PC
+#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
 #define HW_RUN_FAR_VIEW_DISTANCE_MAX (HW_RUN_FAR_VIEW_DISTANCE_MIN + 6) // 10+6 == 16
 #else
 #define HW_RUN_FAR_VIEW_DISTANCE_MAX (HW_RUN_FAR_VIEW_DISTANCE_MIN + 11) // 5+11 == 16

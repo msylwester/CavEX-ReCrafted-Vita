@@ -96,7 +96,8 @@ struct server_rpc;
 #define SERVER_LOCAL_WORLD_SLOTS 2
 // View distance in chunks. The Wii's 24 MB budget caps this at 5; the PC build
 // has the memory + GPU for a deeper view (MAX_CHUNKS below scales from this).
-#ifdef PLATFORM_PC
+/* The Vita uses the PC code paths with the Wii's view sizes. */
+#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
 #define MAX_VIEW_DISTANCE 10 // in chunks
 #else
 #define MAX_VIEW_DISTANCE 5 // in chunks
@@ -111,7 +112,7 @@ struct server_rpc;
 // (generated, extracted, freed same tick) so they never enter the resident set --
 // MAX_CHUNKS stays sized to MAX_VIEW_DISTANCE. PC gets +1 ring; Wii keeps the far
 // radius == view radius (empty annulus -> feature off) until measured on-device.
-#ifdef PLATFORM_PC
+#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
 #define MAX_FAR_VIEW_DISTANCE (MAX_VIEW_DISTANCE + 1)
 #else
 #define MAX_FAR_VIEW_DISTANCE MAX_VIEW_DISTANCE
@@ -139,7 +140,7 @@ struct server_rpc;
 // delta to report for a value nothing shipped sets by default (config_wii.json
 // keeps its existing lod.far_view_distance; this only raises the CEILING an
 // explicit override -- config or --cw-far-view-distance -- can reach).
-#ifdef PLATFORM_PC
+#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
 #define MAX_FAR_VIEW_DISTANCE_CAP (MAX_VIEW_DISTANCE + 6) // 10+6 == 16
 #else
 #define MAX_FAR_VIEW_DISTANCE_CAP (MAX_VIEW_DISTANCE + 11) // 5+11 == 16

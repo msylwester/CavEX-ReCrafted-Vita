@@ -603,7 +603,10 @@ set(CAVEX_NON_PC_SOURCES
 	source/platform/wii/net_socket.c
 	source/platform/wii/panic.c
 	source/platform/wii/texture.c
-	source/platform/wii/watchdog.c)
+	source/platform/wii/watchdog.c
+	# Vita build only (vita/CMakeLists.txt)
+	source/platform/vita/boot.c
+	source/platform/vita/window.c)
 
 # ---- Shared PRODUCTION engine objects ----
 # Compiled ONCE with the plain production profile; linked by soak_stream,

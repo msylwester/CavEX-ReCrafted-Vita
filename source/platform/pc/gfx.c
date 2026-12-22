@@ -35,6 +35,14 @@
 #include "../gfx.h"
 #include "../input.h"
 #include "../texture.h"
+#ifdef PLATFORM_VITA
+#include "../vita/shaders.h"
+#define GFX_VERTEX_SHADER GL_CG_VERTEX_SHADER_EXT
+#define GFX_FRAGMENT_SHADER GL_CG_FRAGMENT_SHADER_EXT
+#else
+#define GFX_VERTEX_SHADER GL_VERTEX_SHADER
+#define GFX_FRAGMENT_SHADER GL_FRAGMENT_SHADER
+#endif
 
 // CR-07 (docs/audit_2026-08-20_code_review.md): this used to only PRINT the
 // info log on a compile failure and then delete the shader object -- the
@@ -68,12 +76,12 @@ static bool shader_error(GLuint shader, const char* name) {
 // unlinked program and rendering undefined output while claiming success.
 static bool create_shader(const char* vertex, const char* fragment,
 						  GLuint* out_program) {
-	GLuint v = glCreateShader(GL_VERTEX_SHADER);
+	GLuint v = glCreateShader(GFX_VERTEX_SHADER);
 	glShaderSource(v, 1, (const GLchar* const*)&vertex, NULL);
 	glCompileShader(v);
 	bool v_ok = shader_error(v, "vertex.shader");
 
-	GLuint f = glCreateShader(GL_FRAGMENT_SHADER);
+	GLuint f = glCreateShader(GFX_FRAGMENT_SHADER);
 	glShaderSource(f, 1, (const GLchar* const*)&fragment, NULL);
 	glCompileShader(f);
 	bool f_ok = shader_error(f, "fragment.shader");
@@ -126,8 +134,13 @@ static bool create_shader(const char* vertex, const char* fragment,
 	return true;
 }
 
+#ifdef PLATFORM_VITA
+static int window_width = 960;
+static int window_height = 544;
+#else
 static int window_width = GFX_PC_WINDOW_WIDTH;
 static int window_height = GFX_PC_WINDOW_HEIGHT;
+#endif
 GLFWwindow* window;
 
 int gfx_width() {
@@ -164,6 +177,7 @@ static GLuint shader_prog;
 // texture loader's assets/ fallback, so a texture pack need not bundle shaders.
 // Without this, selecting any pack other than one containing the shaders (e.g.
 // an authentic-textures pack) aborted gfx_setup on the shader-load assert.
+#ifndef PLATFORM_VITA
 static void* gfx_read_shader(const char* name) {
 	const char* pack
 		= config_read_path(&gstate.config_user, "paths.texturepack", "assets");
@@ -178,6 +192,7 @@ static void* gfx_read_shader(const char* name) {
 	string_clear(p);
 	return data;
 }
+#endif
 
 bool gfx_setup() {
 	if(!glfwInit()) {
@@ -230,7 +245,12 @@ bool gfx_setup() {
 	printf("Renderer: %s\n", glGetString(GL_RENDERER));
 	printf("Version: %s\n", glGetString(GL_VERSION));
 
+#ifdef PLATFORM_VITA
+	/* Built-in Cg shaders; create_shader takes heap copies like the files. */
+	void* vertex = strdup(vita_vertex_shader);
+#else
 	void* vertex = gfx_read_shader("vertex.shader");
+#endif
 	assert(vertex);
 	// CR-07 (docs/audit_2026-08-20_code_review.md): assert() alone is
 	// compiled out under NDEBUG in the app build (see CMakeLists' `-UNDEBUG`
@@ -243,7 +263,11 @@ bool gfx_setup() {
 				"[gfx] failed to read vertex shader (vertex.shader)\n");
 		return false;
 	}
+#ifdef PLATFORM_VITA
+	void* fragment = strdup(vita_fragment_shader);
+#else
 	void* fragment = gfx_read_shader("fragment.shader");
+#endif
 	assert(fragment);
 	if(!fragment) {
 		fprintf(stderr,
@@ -592,6 +616,26 @@ void gfx_entity_modulate(float r, float g, float b) {
 	glUniform3f(glGetUniformLocation(shader_prog, "tint_modulate"), r, g, b);
 }
 
+#ifdef PLATFORM_VITA
+/* The Vita has no logic ops. For MODE_INVERT's white crosshair this blend
+ * gives the same picture: result = 1 - destination where the source is white,
+ * destination where it is black. */
+void gfx_blending(enum gfx_blend mode) {
+	if(mode == MODE_OFF) {
+		glDisable(GL_BLEND);
+		return;
+	}
+	glEnable(GL_BLEND);
+	switch(mode) {
+		case MODE_BLEND2: glBlendFunc(GL_SRC_ALPHA, GL_ONE); break;
+		case MODE_BLEND3: glBlendFunc(GL_DST_COLOR, GL_SRC_COLOR); break;
+		case MODE_INVERT:
+			glBlendFunc(GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_COLOR);
+			break;
+		default: glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); break;
+	}
+}
+#else
 void gfx_blending(enum gfx_blend mode) {
 	switch(mode) {
 		case MODE_BLEND:
@@ -620,6 +664,7 @@ void gfx_blending(enum gfx_blend mode) {
 			break;
 	}
 }
+#endif
 
 // The fixed threshold every OTHER caller expects (matches fragment.shader's
 // pre-render-slice literal `< 0.0625`, and wii/gfx.c's GX_GEQUAL/16 == 16/255
@@ -838,7 +883,15 @@ void gfx_draw_quads(size_t vertex_count, const int16_t* vertices,
 	glEnableVertexAttribArray(1);
 	glEnableVertexAttribArray(2);
 
+#ifdef PLATFORM_VITA
+	/* three shorts are 6 bytes: not a 4-byte aligned vertex */
+	float pos[vertex_count * 3];
+	for(size_t k = 0; k < vertex_count * 3; k++)
+		pos[k] = vertices[k];
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, pos);
+#else
 	glVertexAttribPointer(0, 3, GL_SHORT, GL_FALSE, 0, vertices);
+#endif
 	glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, colors);
 	glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, tmp);
 

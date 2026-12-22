@@ -102,7 +102,7 @@ static uint64_t cycle_handle_ns(HANDLE handle) {
 
 uint64_t tps_cpu_now_ns(void) {
 	if(test_clock) return test_clock();
-#ifdef PLATFORM_PC
+#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA) /* no thread CPU clock */
 #ifdef _WIN32
 	return cycle_handle_ns(GetCurrentThread());
 #else
@@ -261,7 +261,7 @@ static void mesher_boundary(bool enter) {
 	obs.mesher_handle = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE,
 		GetCurrentThreadId());
 	if(!obs.mesher_handle) return;
-#elif defined(PLATFORM_PC)
+#elif defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
 	if(pthread_getcpuclockid(pthread_self(), &obs.mesher_clock)) return;
 #endif
 	obs.mesher_start = tps_cpu_now_ns();

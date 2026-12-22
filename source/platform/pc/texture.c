@@ -169,8 +169,10 @@ bool tex_gfx_load_atlas(struct tex_gfx* tex, void* img, size_t width,
 			built = (int)n;
 		}
 	}
+#ifndef PLATFORM_VITA /* vitaGL uses exactly the levels that were uploaded */
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, built);
+#endif
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
 					built ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
