@@ -194,6 +194,7 @@ Full list: [`NOTICE`](NOTICE); licence texts in [`LICENSES/`](LICENSES).
 - Boot credit cards (c) 2026 BagHeads, CC BY-ND 4.0.
 - Wii hand pointer: Homebrew Channel team (Team Twiizers / fail0verflow), GPLv2, used unchanged.
 - Controller button glyphs: WiiBrew uploaders Clorox, Hiker13526, Flark and Crayon (used with credit; no licence stated on WiiBrew).
+- PS Vita button icons: [Nicolae (Xelu) Berbece](https://thoseawesomeguys.com/prompts/), CC0 1.0.
 - Isabella II textures: Bonemouse, CC BY 3.0.
 - Holiday (seasonal) art for Christmas, Halloween, Holy Week and Easter: CavEX ReCrafted contributors, CC0 1.0. The Isabella II holiday tiles are modified Isabella II art (Bonemouse, CC BY 3.0).
   - Inspiration only, with thanks (no files or pixels copied; no endorsement implied): [WhyJan's Christmas Texture Pack](https://www.planetminecraft.com/texture-pack/whyjans-christmas-texture-pack-6713473/) (December ideas), Reddit user u/Expert-Profession-36 (red chest idea), and Christmas Paintings on CurseForge (Santa-hat painting idea). Full details in `NOTICE`.

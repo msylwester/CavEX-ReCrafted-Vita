@@ -53,6 +53,15 @@ license requires attribution:
   mouse buttons) are drawn by the CavEX: ReCrafted project (2026-10-31,
   GPL-3.0-or-later); the game draws key names with the active pack font.
 
+- PS Vita button icons (vita/button-icons/*.png)
+  We did not make these; we use them unchanged, with thanks.
+  Author: Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys), from
+  "Xelu's FREE Controller & Keyboard Prompts",
+  https://thoseawesomeguys.com/prompts/
+  Licence: CC0 1.0 Universal (public domain); credit is not required.
+  Also listed on https://consolemods.org/wiki/Category:Button_Icons.
+  License file: assets/CC0-1.0.txt
+
 - CavEX / fCavEX, the upstream engine this project builds on
   We did not write the original engine; we build on it.
   Authors: xtreme8000 (CavEX, Copyright (c) 2022 ByteBit/xtreme8000), with

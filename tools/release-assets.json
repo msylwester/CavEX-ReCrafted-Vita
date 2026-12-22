@@ -2752,6 +2752,310 @@
    "ships": "source-export (tests only)",
    "source": "original synthesized cue (project controller-sound synthesis technique); approved 2026-09-21",
    "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Bumper_Left.png"
+   ],
+   "sha256": "61df1a109a2e292aadb8c9ea111895746a7e90b28b0700196eaef5ae6fafa72a",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Bumper_Right.png"
+   ],
+   "sha256": "6e529e0732fada5a91357b858e636506996551632bab92048afc7dadf43c4724",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Circle.png"
+   ],
+   "sha256": "d43b1c7b5a0f8b54094ffc2f04e90103a9f9a796172eee0af005e7bb74cfc1f0",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Cross.png"
+   ],
+   "sha256": "50ee4d8dd8e79ba1b9fcef4f6ec25b8f8917079713a3eea168888b5faa2fc939",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Dpad.png"
+   ],
+   "sha256": "b673a69335fcb98aa0a23333b31e5e7b1964efce9db128832bc871407f5238d1",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Dpad_Down.png"
+   ],
+   "sha256": "305cabe402c0346c9684044d9099a6f488b571ddcebb304c680743a14097e344",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Dpad_Left.png"
+   ],
+   "sha256": "c91f0946fbc56b3ba0e39ce5ec982463844988d8ac5829423872165a90aa4e61",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Dpad_Right.png"
+   ],
+   "sha256": "f120c31e95609c8c9a6c14cc208b9dc18d583e944015746c12d2551e695cd8ef",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Dpad_Up.png"
+   ],
+   "sha256": "a3bd3f89092df2d2e4e08b6dd72829202d9dde5835c021bf9dc5bd54c8a2b0be",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Left_Stick.png"
+   ],
+   "sha256": "549fc311c570be3025d11a3ad5f31f73bf7bed21358d1c63797ba937d032bdba",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Minus.png"
+   ],
+   "sha256": "06d2afd87c21ad00d58bafce274acadafbd637f6c5b48fe1aa31745bef7c2fc9",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Plus.png"
+   ],
+   "sha256": "949a662afdf71b49dabc4f09fc5daa8595fc4ff0abded149a3a6820fc10e7d88",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Power.png"
+   ],
+   "sha256": "4a3a1d49666d083cad6919f76b2db9d6941c9c5439493e73d5f1290f38822a95",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Right_Stick.png"
+   ],
+   "sha256": "365d9a330987d5843fc9e150cdf3dda71173396b3d2ef96466b16fb261660c74",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Select.png"
+   ],
+   "sha256": "eea2af14695ce321566f10221953255815509ceb79681e0f8663849b20e5d6dc",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Square.png"
+   ],
+   "sha256": "1c11f84153bd38f0958e1d1274b80f591617ba82f4437b61452fe5c6518cfad4",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Start.png"
+   ],
+   "sha256": "6365ad39620f4f65b739520353f70ccdaefa8f3742d0df7d9dcd17da85e02c85",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Touch_Pad.png"
+   ],
+   "sha256": "ae268a580ed6dc12a909f5f1a0ce3b21b61e97b68e587b8e2dd0f7b3c9e5886d",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
+  },
+  {
+   "attribution_required": "none (CC0); credited",
+   "attribution_where": "NOTICE; README.md Credits; ASSET_ATTRIBUTION.md; vita/button-icons/README.md",
+   "author": "Nicolae (Xelu) Berbece (@xelubest, Those Awesome Guys)",
+   "group": "vita-button-icons",
+   "licence": "CC0-1.0",
+   "licence_file": "assets/CC0-1.0.txt",
+   "notes": "Unchanged file from Xelu's FREE Controller & Keyboard Prompts, copied from the mirror github.com/DJLink/Xelu_Free_Controller-Key_Prompts at e71969d; file name as on consolemods.org/wiki/Category:Button_Icons.",
+   "paths": [
+    "vita/button-icons/ButtonIcon-PSvita-Triangle.png"
+   ],
+   "sha256": "d1a4fa0fa9ed0d0e7d00b35a627aee130048e4e1b2e7016ec5d45a11dcafeea2",
+   "ships": "source-export (not in any package yet)",
+   "source": "https://thoseawesomeguys.com/prompts/",
+   "status": "ok"
   }
  ],
  "excluded_proprietary": [
