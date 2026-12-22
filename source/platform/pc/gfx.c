@@ -47,7 +47,6 @@
 #endif
 
 #ifdef PLATFORM_VITA
-static bool vita_light_fallback; /* vita_vertex_shader_fallback is in use */
 
 /* vitaGL is built without its shader log; take the messages at the source. */
 static void vita_shader_log(const char* msg, shark_log_level level, int line) {
@@ -193,6 +192,7 @@ static struct {
 		tex,
 		lighting,
 		sky_subtract,
+		light_floor,
 		proj,
 		mv,
 		texm,
@@ -215,6 +215,7 @@ static void uniform_locations(void) {
 	uniform.tex = glGetUniformLocation(shader_prog, "tex");
 	uniform.lighting = glGetUniformLocation(shader_prog, "lighting");
 	uniform.sky_subtract = glGetUniformLocation(shader_prog, "sky_subtract");
+	uniform.light_floor = glGetUniformLocation(shader_prog, "light_floor");
 	uniform.proj = glGetUniformLocation(shader_prog, "proj");
 	uniform.mv = glGetUniformLocation(shader_prog, "mv");
 	uniform.texm = glGetUniformLocation(shader_prog, "texm");
@@ -339,14 +340,6 @@ bool gfx_setup() {
 	shark_install_log_cb(vita_shader_log);
 #endif
 	bool shader_ok = create_shader(vertex, fragment, &program);
-#ifdef PLATFORM_VITA
-	if(!shader_ok) {
-		fprintf(stderr, "[gfx] trying the fallback vertex shader\n");
-		vita_light_fallback = true;
-		shader_ok
-			= create_shader(vita_vertex_shader_fallback, fragment, &program);
-	}
-#endif
 	free(vertex);
 	free(fragment);
 	if(!shader_ok) {
@@ -418,17 +411,8 @@ void gfx_update_light(float daytime, float rain_strength, float thunder_strength
 					   light_lookup);
 
 #ifdef PLATFORM_VITA
-	/* The shader does the table lookup itself, see vita/shaders.h. */
-	GLint levels = uniform.lighting;
-	if(vita_light_fallback) {
-		glUniform1fv(levels, 16, light_lookup);
-	} else {
-		float wide[16][4];
-		for(int k = 0; k < 16; k++)
-			for(int c = 0; c < 4; c++)
-				wide[k][c] = light_lookup[k];
-		glUniform4fv(levels, 16, &wide[0][0]);
-	}
+	/* The shader works out the brightness itself, see vita/shaders.h. */
+	glUniform1f(uniform.light_floor, light_lookup[0]);
 	glUniform1f(uniform.sky_subtract,
 				(float)daytime_skylight_subtracted(daytime, rain_strength,
 												   thunder_strength));

@@ -3278,6 +3278,14 @@ void world_update_lod_views(struct world* w, struct camera* const* cameras, size
 				if(c->lod != 2 && !(only_leaves && mesh_current && !c->mesh_leaves)) {
 					c->rebuild_displist = true;
 					chunk_mark_dirty(c);
+#ifdef PLATFORM_VITA
+					/* Leaves near the camera go see-through before new
+					 * chunks are built. The mesher is slow there, and trees
+					 * stayed solid right in front of a walking player. */
+					if(fancy && !restyle && (c->mesh_leaves || !mesh_current)
+					   && fdesired == FOLIAGE_FULL)
+						chunk_mark_urgent(c);
+#endif
 					SETTLE(world_settle_observe, SET_DIRTY_LOD, c, NULL, 0, 0,
 						   0, 0);
 				}

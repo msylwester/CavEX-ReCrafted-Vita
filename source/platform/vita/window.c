@@ -16,6 +16,8 @@
 #include <GLFW/glfw3.h>
 
 #include "../displaylist.h"
+#include "../watchdog.h"
+#include "profile.h"
 #include "vita_keys.h"
 
 /* RAM left for thread stacks and system modules; vitaGL pools take the rest
@@ -138,6 +140,7 @@ static void frame_log(uint32_t work_us, uint32_t frame_us) {
 		   heap.uordblks >> 20, (unsigned)(displaylist_batch_bytes() >> 20),
 		   (unsigned)(vglMemFree(VGL_MEM_VRAM) >> 20),
 		   (unsigned)(vglMemFree(VGL_MEM_RAM) >> 20));
+	vita_profile_print((unsigned)frames);
 	frames = late = work_max = 0;
 	work_sum = frame_sum = calls_sum = tris_sum = 0;
 }
@@ -146,7 +149,9 @@ void glfwSwapBuffers(GLFWwindow* window) {
 	static uint64_t last;
 	(void)window;
 	uint64_t before = sceKernelGetProcessTimeWide();
+	vita_profile_section(VITA_PROFILE_SWAP);
 	vglSwapBuffers(GL_FALSE);
+	vita_profile_section(WDM_IDLE);
 	uint64_t after = sceKernelGetProcessTimeWide();
 	if(last)
 		frame_log((uint32_t)(before - last), (uint32_t)(after - last));

@@ -6,50 +6,44 @@
  *    converts the value to the uniform's own type);
  *  - a matrix that GL uploads column by column arrives here as rows, so a
  *    vector goes on the left of mul();
- *  - the 256 entry light table is not uploaded. The shader does the lookup of
- *    gfx_build_lightmap itself, from the 16 brightness levels and the skylight
- *    subtraction, which keeps the uniforms copied for each draw small;
- *  - vitaGL writes the elements of a float array 8 bytes apart, but the
- *    compiler packs them, so glUniform1fv on a float[n] overran the uniform
- *    buffer on the heap. The levels are a float4 each; the fallback shader has
- *    a float array of twice the length and reads every second element;
+ *  - the 256 entry light table is not uploaded. The shader works out Beta's
+ *    brightness of a level itself (WorldProvider.generateLightBrightnessTable),
+ *    from the skylight subtraction and the brightness of level 0. With an
+ *    indexed array of the 16 levels, level 15 came out darker than 14 on a real
+ *    console (not in Vita3K), so sunlit ground was darker than walls;
  *  - the holiday leaf-light mask is left out. Its location lookup returns -1
  *    and the calls that set it do nothing. */
 #ifndef CAVEX_VITA_SHADERS_H
 #define CAVEX_VITA_SHADERS_H
 
-#define VITA_VERTEX_SHADER(levels, level) \
-	"uniform float4x4 mv;\n" \
-	"uniform float4x4 proj;\n" \
-	"uniform float4x4 texm;\n" \
-	"uniform float enable_lighting;\n" \
-	"uniform float sky_subtract;\n" \
-	"uniform " levels ";\n" \
-	"void main(\n" \
-	"	float3 a_pos,\n" \
-	"	float4 a_color,\n" \
-	"	float2 a_texcoord,\n" \
-	"	float2 a_light,\n" \
-	"	out float4 v_position : POSITION,\n" \
-	"	out float2 v_texcoord : TEXCOORD0,\n" \
-	"	out float4 v_color : TEXCOORD1,\n" \
-	"	out float3 v_pos : TEXCOORD2)\n" \
-	"{\n" \
-	"	if(enable_lighting > 0.5f) {\n" \
-	"		int index = int(max(a_light.y, a_light.x - sky_subtract) + 0.5f);\n" \
-	"		v_color = float4(" level " * a_color.rgb, 1.0f);\n" \
-	"	} else {\n" \
-	"		v_color = a_color;\n" \
-	"	}\n" \
-	"	v_pos = a_pos;\n" \
-	"	v_texcoord = mul(float4(a_texcoord, 0.0f, 1.0f), texm).xy;\n" \
-	"	v_position = mul(mul(float4(a_pos, 1.0f), mv), proj);\n" \
-	"}\n"
-
-static const char vita_vertex_shader[]
-	= VITA_VERTEX_SHADER("float4 lighting[16]", "lighting[index].x");
-static const char vita_vertex_shader_fallback[]
-	= VITA_VERTEX_SHADER("float lighting[32]", "lighting[index * 2]");
+static const char vita_vertex_shader[] =
+	"uniform float4x4 mv;\n"
+	"uniform float4x4 proj;\n"
+	"uniform float4x4 texm;\n"
+	"uniform float enable_lighting;\n"
+	"uniform float sky_subtract;\n"
+	"uniform float light_floor;\n"
+	"void main(\n"
+	"	float3 a_pos,\n"
+	"	float4 a_color,\n"
+	"	float2 a_texcoord,\n"
+	"	float2 a_light,\n"
+	"	out float4 v_position : POSITION,\n"
+	"	out float2 v_texcoord : TEXCOORD0,\n"
+	"	out float4 v_color : TEXCOORD1,\n"
+	"	out float3 v_pos : TEXCOORD2)\n"
+	"{\n"
+	"	if(enable_lighting > 0.5f) {\n"
+	"		float level = clamp(max(a_light.y, a_light.x - sky_subtract), 0.0f, 15.0f) / 15.0f;\n"
+	"		float bright = level / (4.0f - 3.0f * level) * (1.0f - light_floor) + light_floor;\n"
+	"		v_color = float4(bright * a_color.rgb, 1.0f);\n"
+	"	} else {\n"
+	"		v_color = a_color;\n"
+	"	}\n"
+	"	v_pos = a_pos;\n"
+	"	v_texcoord = mul(float4(a_texcoord, 0.0f, 1.0f), texm).xy;\n"
+	"	v_position = mul(mul(float4(a_pos, 1.0f), mv), proj);\n"
+	"}\n";
 
 static const char vita_fragment_shader[] =
 	"uniform sampler2D tex;\n"

@@ -1,0 +1,18 @@
+/* Copyright (c) 2026 CavEX: ReCrafted Vita port contributors.
+ * SPDX-License-Identifier: GPL-3.0-or-later */
+/* Splits the main thread's time by what it is doing. The game already marks its
+ * steps for the Wii's hang reports (watchdog.h); each mark here also ends the
+ * step before it. The sums go to the log after each [frames] line. */
+#ifndef CAVEX_VITA_PROFILE_H
+#define CAVEX_VITA_PROFILE_H
+
+/* A section is an enum wd_phase_main, or one of these. */
+#define VITA_PROFILE_DRAW 32 /* + enum watchdog_draw_site */
+#define VITA_PROFILE_SWAP 48 /* waiting for the GPU and the display */
+#define VITA_PROFILE_SECTIONS 49
+
+/* Main thread only. */
+void vita_profile_section(unsigned section);
+void vita_profile_print(unsigned frames);
+
+#endif

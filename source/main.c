@@ -12847,6 +12847,7 @@ resume_main_loop:
 									 venv.thunder_strength,
 									 world_dimension_light(vscope.terrain));
 
+					watchdog_draw_breadcrumb(WDB_SKY, 0, 0);
 					if(venv.sky)
 						gutil_sky_box_owned_time(render_camera->view,
 										daytime_celestial_angle(venv.daytime),

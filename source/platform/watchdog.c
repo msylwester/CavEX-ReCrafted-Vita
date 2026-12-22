@@ -308,6 +308,9 @@ void watchdog_expect_stall_ms(uint32_t ms) { (void)ms; }
 void watchdog_phase_main(enum wd_phase_main p) {
 	s_wd_phase_main = (uint32_t)p;
 	thread_stripe_phase(THREAD_STRIPE_MAIN, (uint32_t)p);
+#ifdef PLATFORM_VITA
+	vita_profile_section((unsigned)p);
+#endif
 }
 void watchdog_phase_srv(enum wd_phase_srv p) {
 	wds_account((uint32_t)p);

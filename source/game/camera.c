@@ -293,7 +293,11 @@ void camera_attach(struct camera* c, struct entity* e, float tick_delta,
 	float dt) {
 	float yaw = c->rx, pitch = c->ry;
 	float jdx, jdy;
-	if(e->data.local_player.capture_input && input_joystick(dt, &jdx, &jdy)) {
+	/* The tick loop also attaches a sample camera, with dt 0. On the PC backend a
+	 * look read returns the motion since the last read whatever dt is, so that
+	 * sample took the motion and the real camera never saw it. */
+	if(dt > 0.0F && e->data.local_player.capture_input
+	   && input_joystick(dt, &jdx, &jdy)) {
 		yaw -= jdx * 2.0F;
 		pitch -= jdy * 2.0F;
 	}

@@ -480,9 +480,15 @@ struct wd_piwr_ent {
 extern volatile struct wd_piwr_ent g_wd_piwr_ring[WD_PIWR_RING];
 extern volatile uint32_t g_wd_piwr_head; // free-running push count; mask to index
 
+#ifdef PLATFORM_VITA
+#include "vita/profile.h"
+#endif
 static inline void watchdog_draw_breadcrumb(uint32_t site, uint32_t id,
 											uint32_t aux) {
 	g_wd_draw_site = site;
+#ifdef PLATFORM_VITA
+	vita_profile_section(VITA_PROFILE_DRAW + site);
+#endif
 	g_wd_draw_id = id;
 	g_wd_draw_aux = aux;
 #ifdef PLATFORM_WII
