@@ -102,6 +102,7 @@ static void quad(const float uv[4], const uint8_t* tint, int light) {
 		glDisableVertexAttribArray(1);
 		glVertexAttrib4f(1, 1.0f, 1.0f, 1.0f, 1.0f);
 	}
+	gfx_vertex_units(false); /* sends the matrices, as every draw in source/ does */
 	glDrawArrays(GL_QUADS, 0, 4);
 	glDisableVertexAttribArray(0);
 	glDisableVertexAttribArray(1);

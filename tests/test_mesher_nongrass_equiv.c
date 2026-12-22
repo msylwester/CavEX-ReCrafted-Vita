@@ -797,8 +797,7 @@ static void g2_check_alpha(void) {
 										"float ref) {")
 						 : NULL;
 	char* f1b = f1 ? g2_block_after(f1) : NULL;
-	G2_CHECK(f1b && strstr(f1b, "glUniform1f(glGetUniformLocation(shader_prog, "
-								"\"alpha_ref\"), ref);"),
+	G2_CHECK(f1b && strstr(f1b, "glUniform1f(uniform.alpha_ref, ref);"),
 			 "pc/gfx.c gfx_alpha_test_ref no longer uploads ref unchanged");
 	const char* f2 = pcg ? strstr(pcg, "void gfx_alpha_test(bool enable) {")
 						 : NULL;
