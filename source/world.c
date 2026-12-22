@@ -26,6 +26,7 @@ settle_callback world_settle_observe;
 #include <stdlib.h>
 #include <string.h>
 
+#include "block/block_leaves.h"
 #include "block/blocks_data.h"
 #include "column_view.h"
 #include "game/game_state.h"
@@ -613,6 +614,7 @@ void world_create(struct world* w) {
 	w->world_chunk_cache = NULL;
 	w->anim_timer = time_get();
 	w->dimension = WORLD_DIM_OVERWORLD;
+	w->leaves_fancy = block_leaves_fancy();
 	w->bfs_epoch = 0; // first world_bfs bumps it to 1
 	// A fresh world holds no list entries, so this is the one point at which the walk
 	// bound may safely start over (see world_ilist_walk_cap).
@@ -3044,6 +3046,9 @@ float world_lod_geomip_projection_k(void) {
 // lives in chunk_mesher_rebuild; here we only set the band + re-dirty on a change.
 #define FOLIAGE_LOD_PLANT_DIST 3
 #define FOLIAGE_LOD_GRASS_DIST 4
+// Fancy graphics keep every plant. From here on the leaves are solid: a forest
+// is mostly faces between leaves, which nobody can make out at 64 blocks.
+#define FOLIAGE_LOD_SOLID_LEAVES_DIST 4
 
 static int s_anchor_sep;
 /* colcap-1006 (R5 item 3): where the synthetic anchor stands NOW (0..sep);
@@ -3149,6 +3154,10 @@ void world_update_lod_views(struct world* w, struct camera* const* cameras, size
 		cam_cz[v] = WCOORD_CHUNK_OFFSET((w_coord_t)floor(cameras[v]->z));
 	}
 
+	const bool fancy = block_leaves_fancy();
+	const bool restyle = w->leaves_fancy != fancy;
+	w->leaves_fancy = fancy;
+
 	dict_wsection_it_t it;
 	dict_wsection_it(it, w->sections);
 
@@ -3234,15 +3243,23 @@ void world_update_lod_views(struct world* w, struct camera* const* cameras, size
 			// this only flips on a chunk-border crossing -- same cadence as the lod
 			// tier above -- not continuously, so no per-frame re-mesh thrash.)
 			uint8_t fdesired = 0;
-			if(dist >= FOLIAGE_LOD_GRASS_DIST)
+			if(fancy)
+				fdesired = dist >= FOLIAGE_LOD_SOLID_LEAVES_DIST
+					? FOLIAGE_SOLID_LEAVES : FOLIAGE_FULL;
+			else if(dist >= FOLIAGE_LOD_GRASS_DIST)
 				fdesired = 2;
 			else if(dist >= FOLIAGE_LOD_PLANT_DIST)
 				fdesired = 1;
-			if(fdesired != c->foliage_lod) {
+			if(fdesired != c->foliage_lod || restyle) {
+				const bool only_leaves = !restyle
+					&& (fdesired == FOLIAGE_SOLID_LEAVES
+						|| c->foliage_lod == FOLIAGE_SOLID_LEAVES);
+				const bool mesh_current = chunk_mesh_installed(c)
+					&& !c->rebuild_displist && !c->mesh_in_flight;
 				c->foliage_lod = fdesired;
 				/* A dormant chunk (split render reach) owns no mesh to
 				 * re-dirty; the band is applied when it is promoted. */
-				if(c->lod != 2) {
+				if(c->lod != 2 && !(only_leaves && mesh_current && !c->mesh_leaves)) {
 					c->rebuild_displist = true;
 					chunk_mark_dirty(c);
 					SETTLE(world_settle_observe, SET_DIRTY_LOD, c, NULL, 0, 0,
@@ -3293,7 +3310,13 @@ void world_set_respawn_build_focus(struct world* w, w_coord_t cx, w_coord_t cz,
 }
 
 bool world_build_focus_wanted(bool remote_session, bool loading_screen) {
+#ifdef PLATFORM_VITA
+	/* Its local loading screen waits for less than the whole load radius. */
+	(void)remote_session;
+	return loading_screen;
+#else
 	return remote_session && loading_screen;
+#endif
 }
 
 // REL-MP-COREFIRST (2026-10-22, tmp/jobs/join-regress-1022/REMAINING.md):

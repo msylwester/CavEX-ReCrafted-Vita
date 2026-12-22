@@ -204,6 +204,7 @@ struct chunk_mesher_rpc {
 		void* mesh_block;
 		size_t mesh_block_bytes;
 		uint8_t reachable[6];
+		bool leaves;
 	} result;
 };
 
@@ -1151,7 +1152,8 @@ static uint32_t lod_geomip_compute_plan(struct block_data* bd, bool enabled,
 // world_update_lod from camera distance (thresholds there). band>=1: small plants culled +
 // leaves collapse to a solid silhouette (internal leaf-leaf faces dropped, canopy hull
 // kept); band>=2: tall grass also culled. The blocks stay in the world -- walking closer
-// re-meshes them at full detail. Sheds sub-pixel distant foliage to save vertices/memory.
+// re-meshes them at full detail. With fancy graphics only the leaves change
+// (FOLIAGE_SOLID_LEAVES). Sheds sub-pixel distant foliage to save vertices/memory.
 
 // Small cross/billboard plants dropped at band>=1 (sub-pixel + a quad each).
 static inline bool foliage_lod_is_small_plant(uint8_t type) {
@@ -1331,9 +1333,11 @@ static bool chunk_mesher_rebuild(struct arena* arena, struct block_data* bd,
 
 				// Foliage LOD: distant chunks shed small plants (band>=1) and tall
 				// grass (band>=2) -- they're a quad each and sub-pixel at range.
-				if(foliage_lod >= 1
+				if((foliage_lod == FOLIAGE_NO_PLANTS
+					|| foliage_lod == FOLIAGE_NO_GRASS)
 				   && (foliage_lod_is_small_plant(local.type)
-					   || (foliage_lod >= 2 && local.type == BLOCK_TALL_GRASS)))
+					   || (foliage_lod == FOLIAGE_NO_GRASS
+						   && local.type == BLOCK_TALL_GRASS)))
 					continue;
 
 				if(blocks[local.type]) {
@@ -1640,6 +1644,10 @@ static bool chunk_mesher_rebuild(struct arena* arena, struct block_data* bd,
 									if(raw_oak)
 										local_info.texture_override
 											= block_leaves_raw_oak_texture;
+									if(foliage_lod == FOLIAGE_SOLID_LEAVES)
+										local_info.texture_override = raw_oak
+											? block_leaves_solid_raw_oak_texture
+											: block_leaves_solid_texture;
 								}
 								break;
 							default: break;
@@ -1871,6 +1879,9 @@ static void chunk_mesher_build(struct chunk_mesher_rpc* req) {
 							 req->request.geomip_enabled,
 							 req->request.geomip_dist_blocks))
 		req->result.retry_required = true;
+	req->result.leaves = false;
+	for(size_t k = 0; k < BLK_PADDED_COUNT && !req->result.leaves; k++)
+		req->result.leaves = req->request.blocks[k].type == BLOCK_LEAVES;
 	float rb_ms = time_diff_s(t_rb, time_get()) * 1000.0F;
 
 	SETTLE(mesher_settle_observe, SET_FIN_BEGIN, NULL, req, 0, 0, 0, 0);
@@ -2253,8 +2264,12 @@ static bool chunk_mesher_receive_bounded(uint32_t budget_us, unsigned max_result
 
 			for(int k = 0; k < 6; k++)
 				result->chunk->reachable[k] = result->result.reachable[k];
+			result->chunk->mesh_leaves = result->result.leaves;
 			result->chunk->mesh_installed_ms = chunk_mesher_clock_ms();
 			chunk_mesh_note_installed(result->chunk, result->dirty_generation);
+#ifdef DISPLAYLIST_COMPACT
+			chunk_mesh_upload(result->chunk);
+#endif
 
 			// Only a complete current-generation replacement proves allocator
 			// recovery. Stale successes leave the existing OOM state untouched.

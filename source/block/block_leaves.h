@@ -57,6 +57,11 @@ void block_leaves_on_log_removal(struct server_local* s,
  * Set once at boot, before any chunk is meshed; read by the mesher worker. */
 void block_leaves_set_fancy(bool fancy);
 bool block_leaves_fancy(void);
+/* block_info.texture_override for a leaf that shows the opaque tile whatever
+ * the level is (FOLIAGE_SOLID_LEAVES). The second is for a raw oak face. */
+uint8_t block_leaves_solid_texture(struct block_info* this, enum side side);
+uint8_t block_leaves_solid_raw_oak_texture(struct block_info* this,
+										   enum side side);
 
 /* ColorizerFoliage [ColorizerFoliage.java:17-27]. */
 #define BLOCK_LEAVES_PINE_RGB 0x619961u	 /* getFoliageColorPine */

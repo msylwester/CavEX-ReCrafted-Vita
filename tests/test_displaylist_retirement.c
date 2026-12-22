@@ -195,6 +195,7 @@ static void fake_draw(GLenum m, GLint i, GLsizei n) { (void)m; (void)i; (void)n;
 #define glVertexAttrib4f fake_white
 #define glDrawArrays fake_draw
 #include "../source/platform/pc/displaylist.c"
+void gfx_vertex_units(bool integer) { (void)integer; }
 #endif
 #undef malloc
 #undef realloc

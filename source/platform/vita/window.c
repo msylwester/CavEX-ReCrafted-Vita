@@ -9,10 +9,12 @@
 #include <psp2/ctrl.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/touch.h>
+#include <malloc.h>
 #include <vitaGL.h>
 
 #include <GLFW/glfw3.h>
 
+#include "../displaylist.h"
 #include "vita_keys.h"
 
 /* RAM left for thread stacks and system modules; vitaGL pools take the rest
@@ -98,9 +100,50 @@ void glfwSetInputMode(GLFWwindow* window, int mode, int value) {
 		window->cursor_mode = value;
 }
 
+/* One line in the log every ten seconds, to see on a console where a frame's
+ * time goes. "cpu" is the main thread's work; when it is short and frames are
+ * still late, the GPU is what takes long. */
+#define FRAME_LOG_US 10000000
+
+static void frame_log(uint32_t work_us, uint32_t frame_us) {
+	static uint32_t frames, late, work_max;
+	static uint64_t work_sum, frame_sum, calls_sum, tris_sum;
+	uint32_t calls, tris;
+	displaylist_frame_counters_get(&calls, &tris);
+	frames++;
+	late += frame_us > 17500;
+	work_sum += work_us;
+	frame_sum += frame_us;
+	calls_sum += calls;
+	tris_sum += tris;
+	if(work_us > work_max)
+		work_max = work_us;
+	if(frame_sum < FRAME_LOG_US)
+		return;
+
+	struct mallinfo heap = mallinfo();
+	printf("[frames] %.1f fps, %u of %u late, cpu %.1f ms (max %.1f), "
+		   "%u chunk draws, %u triangles, heap %d MB, meshes %u MB, gpu memory free %u + %u "
+		   "MB\n",
+		   frames * 1e6 / frame_sum, (unsigned)late, (unsigned)frames,
+		   work_sum / 1e3 / frames, work_max / 1e3,
+		   (unsigned)(calls_sum / frames), (unsigned)(tris_sum / frames),
+		   heap.uordblks >> 20, (unsigned)(displaylist_batch_bytes() >> 20),
+		   (unsigned)(vglMemFree(VGL_MEM_VRAM) >> 20),
+		   (unsigned)(vglMemFree(VGL_MEM_RAM) >> 20));
+	frames = late = work_max = 0;
+	work_sum = frame_sum = calls_sum = tris_sum = 0;
+}
+
 void glfwSwapBuffers(GLFWwindow* window) {
+	static uint64_t last;
 	(void)window;
+	uint64_t before = sceKernelGetProcessTimeWide();
 	vglSwapBuffers(GL_FALSE);
+	uint64_t after = sceKernelGetProcessTimeWide();
+	if(last)
+		frame_log((uint32_t)(before - last), (uint32_t)(after - last));
+	last = after;
 }
 
 static float stick_axis(uint8_t raw) {

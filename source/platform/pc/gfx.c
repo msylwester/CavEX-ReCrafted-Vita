@@ -185,6 +185,51 @@ static void scroll_callback(GLFWwindow* window, double xoffset,
 
 static GLuint shader_prog;
 
+/* The program's uniform locations. Asking for one is a search by name. */
+static struct {
+	GLint tint_color,
+		tint_amount,
+		tint_modulate,
+		tex,
+		lighting,
+		sky_subtract,
+		proj,
+		mv,
+		texm,
+		fog_color,
+		fog_delta,
+		fog_distance,
+		enable_fog,
+		enable_tint_mask,
+		tint_mask,
+		enable_alpha,
+		alpha_ref,
+		enable_texture,
+		enable_lighting;
+} uniform;
+
+static void uniform_locations(void) {
+	uniform.tint_color = glGetUniformLocation(shader_prog, "tint_color");
+	uniform.tint_amount = glGetUniformLocation(shader_prog, "tint_amount");
+	uniform.tint_modulate = glGetUniformLocation(shader_prog, "tint_modulate");
+	uniform.tex = glGetUniformLocation(shader_prog, "tex");
+	uniform.lighting = glGetUniformLocation(shader_prog, "lighting");
+	uniform.sky_subtract = glGetUniformLocation(shader_prog, "sky_subtract");
+	uniform.proj = glGetUniformLocation(shader_prog, "proj");
+	uniform.mv = glGetUniformLocation(shader_prog, "mv");
+	uniform.texm = glGetUniformLocation(shader_prog, "texm");
+	uniform.fog_color = glGetUniformLocation(shader_prog, "fog_color");
+	uniform.fog_delta = glGetUniformLocation(shader_prog, "fog_delta");
+	uniform.fog_distance = glGetUniformLocation(shader_prog, "fog_distance");
+	uniform.enable_fog = glGetUniformLocation(shader_prog, "enable_fog");
+	uniform.enable_tint_mask = glGetUniformLocation(shader_prog, "enable_tint_mask");
+	uniform.tint_mask = glGetUniformLocation(shader_prog, "tint_mask");
+	uniform.enable_alpha = glGetUniformLocation(shader_prog, "enable_alpha");
+	uniform.alpha_ref = glGetUniformLocation(shader_prog, "alpha_ref");
+	uniform.enable_texture = glGetUniformLocation(shader_prog, "enable_texture");
+	uniform.enable_lighting = glGetUniformLocation(shader_prog, "enable_lighting");
+}
+
 // Engine shaders ship in resources/. A texture pack MAY override them, so try
 // the active pack dir first, then fall back to resources/ — mirroring the
 // texture loader's assets/ fallback, so a texture pack need not bundle shaders.
@@ -313,6 +358,7 @@ bool gfx_setup() {
 	}
 	shader_prog = program;
 	glUseProgram(shader_prog);
+	uniform_locations();
 
 	// Default a_color (attribute 1) to white so lit geometry that doesn't bind a
 	// per-vertex colour (normal untinted blocks, item icons) leaves the new
@@ -324,10 +370,10 @@ bool gfx_setup() {
 	// program (blocks, items, GUI) is untinted until an entity draw opts in. amount=0
 	// makes the fragment-shader mix() a no-op; colour defaults to white but is unused
 	// while amount==0. Mirrors the a_color=white default above.
-	glUniform3f(glGetUniformLocation(shader_prog, "tint_color"), 1.0f, 1.0f, 1.0f);
-	glUniform1f(glGetUniformLocation(shader_prog, "tint_amount"), 0.0f);
+	glUniform3f(uniform.tint_color, 1.0f, 1.0f, 1.0f);
+	glUniform1f(uniform.tint_amount, 0.0f);
 	// Per-channel multiply overlay (fleece colour) defaults to identity (1,1,1) -> no-op.
-	glUniform3f(glGetUniformLocation(shader_prog, "tint_modulate"), 1.0f, 1.0f, 1.0f);
+	glUniform3f(uniform.tint_modulate, 1.0f, 1.0f, 1.0f);
 
 	gfx_clear_buffers(255, 255, 255);
 	gfx_texture(true);
@@ -349,7 +395,7 @@ bool gfx_setup() {
 		return false;
 	gfx_bind_texture(&texture_terrain);
 
-	glUniform1i(glGetUniformLocation(shader_prog, "tex"), 0);
+	glUniform1i(uniform.tex, 0);
 	return true;
 }
 
@@ -373,7 +419,7 @@ void gfx_update_light(float daytime, float rain_strength, float thunder_strength
 
 #ifdef PLATFORM_VITA
 	/* The shader does the table lookup itself, see vita/shaders.h. */
-	GLint levels = glGetUniformLocation(shader_prog, "lighting");
+	GLint levels = uniform.lighting;
 	if(vita_light_fallback) {
 		glUniform1fv(levels, 16, light_lookup);
 	} else {
@@ -383,11 +429,11 @@ void gfx_update_light(float daytime, float rain_strength, float thunder_strength
 				wide[k][c] = light_lookup[k];
 		glUniform4fv(levels, 16, &wide[0][0]);
 	}
-	glUniform1f(glGetUniformLocation(shader_prog, "sky_subtract"),
+	glUniform1f(uniform.sky_subtract,
 				(float)daytime_skylight_subtracted(daytime, rain_strength,
 												   thunder_strength));
 #else
-	glUniform1fv(glGetUniformLocation(shader_prog, "lighting"), 256, colors);
+	glUniform1fv(uniform.lighting, 256, colors);
 #endif
 }
 
@@ -528,41 +574,83 @@ void gfx_mode_gui_viewport(int width, int height) {
 
 void gfx_matrix_projection(mat4 proj, bool is_perspective) {
 	assert(proj);
-	glUniformMatrix4fv(glGetUniformLocation(shader_prog, "proj"), 1, GL_FALSE,
+	glUniformMatrix4fv(uniform.proj, 1, GL_FALSE,
 					   (float*)proj);
 }
 
+/* What depends on the vertex units, set by the calls below and uploaded before
+ * the next draw. */
+static struct {
+	mat4 modelview, texture;
+	float fog_x, fog_z, fog_distance;
+	bool modelview_dirty, texture_dirty, fog_dirty, integer;
+} transform = {.modelview = GLM_MAT4_IDENTITY_INIT,
+			   .texture = GLM_MAT4_IDENTITY_INIT};
+
 void gfx_matrix_modelview(mat4 mv) {
 	assert(mv);
-	glUniformMatrix4fv(glGetUniformLocation(shader_prog, "mv"), 1, GL_FALSE,
-					   (float*)mv);
+	glm_mat4_copy(mv, transform.modelview);
+	transform.modelview_dirty = true;
 }
 
 void gfx_matrix_texture(bool enable, mat4 tex) {
-	if(enable) {
-		assert(tex);
-		glUniformMatrix4fv(glGetUniformLocation(shader_prog, "texm"), 1,
-						   GL_FALSE, (float*)tex);
-	} else {
-		glUniformMatrix4fv(glGetUniformLocation(shader_prog, "texm"), 1,
-						   GL_FALSE, (float*)GLM_MAT4_IDENTITY);
+	assert(!enable || tex);
+	glm_mat4_copy(enable ? tex : GLM_MAT4_IDENTITY, transform.texture);
+	transform.texture_dirty = true;
+}
+
+/* An integer vertex is 256 times the size of a float one. The matrices shrink
+ * it back; the fog works on the untransformed position, so it grows instead. */
+void gfx_vertex_units(bool integer) {
+	if(integer != transform.integer) {
+		transform.integer = integer;
+		transform.modelview_dirty = transform.texture_dirty
+			= transform.fog_dirty = true;
 	}
+
+	if(transform.modelview_dirty) {
+		mat4 m;
+		glm_mat4_copy(transform.modelview, m);
+		if(integer)
+			glm_scale_uni(m, 1.0F / 256.0F);
+		glUniformMatrix4fv(uniform.mv, 1, GL_FALSE, (float*)m);
+	}
+
+	if(transform.texture_dirty) {
+		mat4 m;
+		glm_mat4_copy(transform.texture, m);
+		if(integer)
+			glm_scale_uni(m, 1.0F / 256.0F);
+		glUniformMatrix4fv(uniform.texm, 1, GL_FALSE, (float*)m);
+	}
+
+	if(transform.fog_dirty) {
+		float scale = integer ? 256.0F : 1.0F;
+		glUniform2f(uniform.fog_delta, transform.fog_x * scale,
+					transform.fog_z * scale);
+		glUniform1f(uniform.fog_distance, transform.fog_distance * scale);
+	}
+
+	transform.modelview_dirty = transform.texture_dirty = transform.fog_dirty
+		= false;
 }
 
 void gfx_fog_color(uint8_t r, uint8_t g, uint8_t b) {
-	glUniform3f(glGetUniformLocation(shader_prog, "fog_color"), r / 255.0F,
+	glUniform3f(uniform.fog_color, r / 255.0F,
 				g / 255.0F, b / 255.0F);
 }
 
 void gfx_fog_pos(float dx, float dz, float distance) {
 	assert(distance > 0);
 
-	glUniform2f(glGetUniformLocation(shader_prog, "fog_delta"), dx, dz);
-	glUniform1f(glGetUniformLocation(shader_prog, "fog_distance"), distance);
+	transform.fog_x = dx;
+	transform.fog_z = dz;
+	transform.fog_distance = distance;
+	transform.fog_dirty = true;
 }
 
 void gfx_fog(bool enable) {
-	glUniform1i(glGetUniformLocation(shader_prog, "enable_fog"), enable);
+	glUniform1i(uniform.enable_fog, enable);
 }
 
 void gfx_tint(bool enable) {
@@ -582,7 +670,7 @@ static void gfx_tint_mask_apply(const struct tex_gfx* bound) {
 	if(on == gfx_tint_mask_on || !shader_prog)
 		return;
 	gfx_tint_mask_on = on;
-	glUniform1i(glGetUniformLocation(shader_prog, "enable_tint_mask"), on);
+	glUniform1i(uniform.enable_tint_mask, on);
 }
 void gfx_tint_mask(struct tex_gfx* mask, struct tex_gfx* atlas) {
 	if(mask && (!mask->data || !atlas || !atlas->data))
@@ -595,7 +683,7 @@ void gfx_tint_mask(struct tex_gfx* mask, struct tex_gfx* atlas) {
 		glActiveTexture(GL_TEXTURE2);
 		glBindTexture(GL_TEXTURE_2D, mask->id);
 		glActiveTexture(GL_TEXTURE0);
-		glUniform1i(glGetUniformLocation(shader_prog, "tint_mask"), 2);
+		glUniform1i(uniform.tint_mask, 2);
 	}
 	/* the atlas is re-bound by the next world pass; until then: off */
 	gfx_tint_mask_apply(NULL);
@@ -635,8 +723,8 @@ void gfx_entity_tint(float r, float g, float b, float amount) {
 	if(amount == 0.0f && tint_amount_prev == 0.0f)
 		return; // already untinted -> nothing to upload
 	tint_amount_prev = amount;
-	glUniform3f(glGetUniformLocation(shader_prog, "tint_color"), r, g, b);
-	glUniform1f(glGetUniformLocation(shader_prog, "tint_amount"), amount);
+	glUniform3f(uniform.tint_color, r, g, b);
+	glUniform1f(uniform.tint_amount, amount);
 }
 
 // Per-channel emissive MULTIPLY for entity draws (Beta RenderSheep's glColor3f fleece tint:
@@ -656,7 +744,7 @@ void gfx_entity_modulate(float r, float g, float b) {
 	if(r == pr && g == pg && b == pb)
 		return; // already at this modulate (incl. the common identity reset) -> nothing to upload
 	pr = r; pg = g; pb = b;
-	glUniform3f(glGetUniformLocation(shader_prog, "tint_modulate"), r, g, b);
+	glUniform3f(uniform.tint_modulate, r, g, b);
 }
 
 #ifdef PLATFORM_VITA
@@ -718,14 +806,14 @@ void gfx_blending(enum gfx_blend mode) {
 #define GFX_ALPHA_REF_DEFAULT 0.0625f
 
 void gfx_alpha_test(bool enable) {
-	glUniform1i(glGetUniformLocation(shader_prog, "enable_alpha"), enable);
-	glUniform1f(glGetUniformLocation(shader_prog, "alpha_ref"),
+	glUniform1i(uniform.enable_alpha, enable);
+	glUniform1f(uniform.alpha_ref,
 				GFX_ALPHA_REF_DEFAULT);
 }
 
 void gfx_alpha_test_ref(bool enable, float ref) {
-	glUniform1i(glGetUniformLocation(shader_prog, "enable_alpha"), enable);
-	glUniform1f(glGetUniformLocation(shader_prog, "alpha_ref"), ref);
+	glUniform1i(uniform.enable_alpha, enable);
+	glUniform1f(uniform.alpha_ref, ref);
 }
 
 void gfx_write_buffers(bool color, bool depth, bool depth_test) {
@@ -810,11 +898,11 @@ void gfx_depth_func(enum depth_func func) {
 }
 
 void gfx_texture(bool enable) {
-	glUniform1i(glGetUniformLocation(shader_prog, "enable_texture"), enable);
+	glUniform1i(uniform.enable_texture, enable);
 }
 
 void gfx_lighting(bool enable) {
-	glUniform1i(glGetUniformLocation(shader_prog, "enable_lighting"), enable);
+	glUniform1i(uniform.enable_lighting, enable);
 }
 
 void gfx_cull_func(enum cull_func func) {
@@ -902,6 +990,7 @@ void gfx_draw_lines(size_t vertex_count, const int16_t* vertices,
 	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, tmp);
 	glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, colors);
 
+	gfx_vertex_units(false);
 	glDrawArrays(GL_LINES, 0, vertex_count);
 
 	glDisableVertexAttribArray(0);
@@ -940,6 +1029,7 @@ void gfx_draw_quads(size_t vertex_count, const int16_t* vertices,
 	glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, colors);
 	glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, tmp);
 
+	gfx_vertex_units(false);
 	glDrawArrays(GL_QUADS, 0, vertex_count);
 
 	glDisableVertexAttribArray(0);
@@ -960,6 +1050,7 @@ void gfx_draw_quads_flt(size_t vertex_count, const float* vertices,
 	glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, 0, colors);
 	glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, 0, texcoords);
 
+	gfx_vertex_units(false);
 	glDrawArrays(GL_QUADS, 0, vertex_count);
 
 	glDisableVertexAttribArray(0);

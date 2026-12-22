@@ -646,6 +646,12 @@ bool lworld_remote_ready(const struct lworld_remote_ready_input* in,
 	return true;
 }
 
+#ifdef PLATFORM_VITA
+/* The loading screen does not wait for the outer part of a long render
+ * distance: that takes most of the time, and can arrive in the fog. */
+#define LWORLD_VITA_RADIUS 5
+#endif
+
 /* mp.ready_radius (design 2.6): the disk whose ALREADY-ANNOUNCED columns must
  * be installed before gameplay. Default = the LOD near radius (2 -> 25
  * columns), i.e. exactly the full-detail tier the player is about to look at;
@@ -653,6 +659,10 @@ bool lworld_remote_ready(const struct lworld_remote_ready_input* in,
  * disable the check nor demand columns the client would never install. */
 static int lworld_ready_radius(void) {
 	int fallback = world_lod_near_radius();
+#ifdef PLATFORM_VITA
+	if(fallback > LWORLD_VITA_RADIUS)
+		fallback = LWORLD_VITA_RADIUS;
+#endif
 	if(fallback < 1)
 		fallback = 1;
 	int radius
@@ -770,14 +780,24 @@ static struct world* lworld_terrain(void) {
 	return &gstate.world;
 }
 
+/* How far a local world has to be there before play starts, in chunks. */
+static int lworld_near_radius(void) {
+	int radius = world_server_view_radius() ? world_server_view_radius()
+		: MAX_VIEW_DISTANCE;
+#ifdef PLATFORM_VITA
+	if(radius > LWORLD_VITA_RADIUS)
+		radius = LWORLD_VITA_RADIUS;
+#endif
+	return radius;
+}
+
 uint32_t lworld_local_loading_percent(void) {
 	/* The SAME bounded census and radius as the local admission gate below.
 	 * Missing columns owe COLUMN_HEIGHT mesh slots; installed columns owe
 	 * only their pending lod-0 meshes (empty/far slots satisfy the gate).
 	 * These dictionaries/flags are main-thread owned: workers deliver results
 	 * through chunk_mesher_receive, never a seqlock or a worker-side scan. */
-	int radius = world_server_view_radius() ? world_server_view_radius()
-		: MAX_VIEW_DISTANCE;
+	int radius = lworld_near_radius();
 	int missing = 0, pending = 0;
 	w_coord_t cx = WCOORD_CHUNK_OFFSET((w_coord_t)floorf(gstate.players[0].camera.x));
 	w_coord_t cz = WCOORD_CHUNK_OFFSET((w_coord_t)floorf(gstate.players[0].camera.z));
@@ -1042,8 +1062,7 @@ bool lworld_prepare_presentation(void) {
 	}
 	int missing = 0, mesh_pending = 0;
 	world_near_ring_status(lworld_terrain(), near_cx, near_cz,
-		world_server_view_radius() ? world_server_view_radius() : MAX_VIEW_DISTANCE,
-		&missing, &mesh_pending);
+		lworld_near_radius(), &missing, &mesh_pending);
 	int near_missing = missing + mesh_pending;
 	bool timed_out = false;
 	if(!lworld_near_ring_ready(near_missing, s_time_on_screen,
@@ -1235,8 +1254,7 @@ LWORLD_COLD void lworld_draw_loading_status(bool remote, int width, int height,
  * a timeout admission with work outstanding. 100 here means every slot is
  * done. Never asks or changes readiness. */
 static uint32_t lworld_local_measured_percent(void) {
-	int radius = world_server_view_radius() ? world_server_view_radius()
-		: MAX_VIEW_DISTANCE;
+	int radius = lworld_near_radius();
 	int missing = 0, pending = 0;
 	w_coord_t cx = WCOORD_CHUNK_OFFSET((w_coord_t)floorf(gstate.players[0].camera.x));
 	w_coord_t cz = WCOORD_CHUNK_OFFSET((w_coord_t)floorf(gstate.players[0].camera.z));

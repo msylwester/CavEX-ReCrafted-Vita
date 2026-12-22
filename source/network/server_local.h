@@ -1928,6 +1928,12 @@ bool server_local_residency_pick(struct server_local* s, bool far, int32_t* x,
 /* Split render reach as seen by the server (0 = full presentation). */
 void server_local_set_split_reach(int chunks);
 void server_local_split_policy_apply(struct server_local* s);
+/* Single-anchor load radius in chunks, clamped to MAX_VIEW_DISTANCE; the far
+ * ring ends there too. The first is for the owner of `s` (before the server
+ * starts, or the server thread), the second for any thread: the next update
+ * takes it over. */
+void server_local_set_view_radius(struct server_local* s, int chunks);
+void server_local_request_view_radius(int chunks);
 int server_local_split_reach(void);
 
 /* ===== S1 fix round 2: the player BODIES present in the world ===========

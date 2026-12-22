@@ -4,9 +4,8 @@ The Vita build uses the PC code paths with a small platform layer in
 `source/platform/vita/`. OpenGL calls go to
 [vitaGL](https://github.com/Rinnegatamante/vitaGL).
 
-**Status:** in the Vita3K emulator, with drawing switched off, it starts,
-creates a world, walks around in it and saves. Its graphics and speed have not
-been confirmed, and neither has a run on a console.
+**Status:** it runs and is playable in the Vita3K emulator. It has not been run
+on a console, so its real speed is not known.
 
 ## Install
 1. Use a Vita or PS TV that runs homebrew, with unsafe homebrew enabled in
@@ -63,9 +62,30 @@ console.
 - **Cores:** the main and rendering thread runs on core 0, the world tick on
   core 1, and meshing, disk work and audio on core 2. The fourth core is
   reserved for the system.
-- **View distance:** the Wii's 5 chunks, not the PC's 10.
-- **Vertices** are padded so that every float is 4-byte aligned.
+- **Render distance:** 8 chunks, which is Beta's Normal. Options > Display has
+  4, 6, 8 and 10 (config `render.distance`). A world opens when the nearest 5
+  chunks are there.
+- **Graphics:** fancy by default, also in Options > Display (config
+  `render.fancy_graphics`). Leaves 4 or more chunks away use Beta's solid leaf
+  texture and only their outer faces. From there the difference is hard to
+  see, and it takes almost half of the triangles out of a forest.
+- **Chunk meshes** have 16-byte vertices with integer positions, and all lists
+  of a chunk share one buffer, so the visible sides go out in one to three
+  draw calls. `DISPLAYLIST_COMPACT` turns this on; a PC build with
+  `-DDISPLAYLIST_COMPACT` draws the same way, for comparing pictures.
 - **Shaders** are Cg copies in `source/platform/vita/shaders.h`. Change them
   together with `resources/*.shader`.
 - **Not there yet:** analog walking speed, the untinted colour of the holiday
-  leaf lights, and any performance tuning. Multiplayer is untested.
+  leaf lights (the leaves stay plain). Multiplayer is untested.
+
+## Measure speed
+Every ten seconds the log has a line like this:
+
+```
+[frames] 59.9 fps, 3 of 600 late, cpu 7.1 ms (max 15.2), 310 chunk draws, ...
+```
+
+`late` counts frames that missed 60 FPS. `cpu` is the main thread's work per
+frame, without the wait for the screen. When it is well under 16 ms and frames
+are still late, the GPU is the limit: lower the render distance or use fast
+graphics.

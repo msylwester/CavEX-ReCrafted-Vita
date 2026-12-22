@@ -130,6 +130,16 @@ struct far_column_skin {
 	uint32_t refcount;
 };
 
+/* How much of a distant chunk's foliage its mesh leaves out. */
+enum foliage_lod {
+	FOLIAGE_FULL,
+	FOLIAGE_NO_PLANTS, /* no small plants, no faces between leaves */
+	FOLIAGE_NO_GRASS,  /* also no tall grass */
+	/* Fancy graphics: every plant stays. Leaves are the outer faces with the
+	 * opaque tile, which from far away looks like the cut-out ones. */
+	FOLIAGE_SOLID_LEAVES,
+};
+
 struct chunk {
 	w_coord_t x, y, z;
 	uint8_t* blocks; // allocated only by OWNED_VOXEL
@@ -167,13 +177,14 @@ struct chunk {
 	uint8_t reachable[6];
 	uint8_t neighbour_wait;
 	uint8_t lod;
-	uint8_t foliage_lod;
+	uint8_t foliage_lod; /* enum foliage_lod */
 	uint8_t mesh_oom_streak;
 	uint8_t mesh_retry_skip_checks;
 	bool mesh_diag_world_gone;
 	bool rebuild_displist;
 	bool first_meshed;
 	bool mesh_in_flight;
+	bool mesh_leaves; /* the installed mesh was built with leaves in reach */
 	bool mesh_urgent;
 	bool has_fog;
 	struct chunk_step {
@@ -263,6 +274,10 @@ void chunk_test_fail_alloc_after(unsigned occurrence);
 /* M2: free the chunk's current mesh block (after its lists were destroyed). */
 void chunk_mesh_block_release(struct chunk* c);
 void chunk_mesh_release(struct chunk* c);
+#ifdef DISPLAYLIST_COMPACT
+/* Move the installed mesh to its GL buffer (see displaylist_batch). */
+bool chunk_mesh_upload(struct chunk* c);
+#endif
 void chunk_init(struct chunk* c, struct world* world, w_coord_t x, w_coord_t y,
 				w_coord_t z);
 struct chunk* chunk_alloc_shared(void);

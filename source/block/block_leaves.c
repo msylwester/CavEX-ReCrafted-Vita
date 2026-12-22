@@ -76,6 +76,22 @@ uint8_t block_leaves_raw_oak_texture(struct block_info* this, enum side side) {
 										   : TEXAT_LEAVES_OAK_FAST_RAW);
 }
 
+uint8_t block_leaves_solid_raw_oak_texture(struct block_info* this,
+										   enum side side) {
+	(void)this;
+	(void)side;
+	return tex_atlas_lookup(TEXAT_LEAVES_OAK_FAST_RAW);
+}
+
+uint8_t block_leaves_solid_texture(struct block_info* this, enum side side) {
+	(void)side;
+	switch(this->block->metadata & 0x3) {
+		default: return tex_atlas_lookup(TEXAT_LEAVES_OAK_FAST);
+		case 1: return tex_atlas_lookup(TEXAT_LEAVES_SPRUCE_FAST);
+		case 2: return tex_atlas_lookup(TEXAT_LEAVES_BIRCH_FAST);
+	}
+}
+
 static uint8_t getTextureIndex(struct block_info* this, enum side side) {
 	/* BlockLeaves.getBlockTextureFromSideAndMetadata: (meta & 3) == 1 ->
 	 * spruce (+80), else the base tile; the base is 52 fancy / 53 fast

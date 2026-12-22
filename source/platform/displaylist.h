@@ -25,6 +25,13 @@
 #include <stdint.h>
 #include <string.h>
 
+/* The Vita stores a chunk's lists as small vertices in one buffer, and draws
+ * the visible sides with as few calls as possible. A PC build can set this as
+ * well, to compare the picture. */
+#if defined(PLATFORM_VITA) && !defined(DISPLAYLIST_COMPACT)
+#define DISPLAYLIST_COMPACT
+#endif
+
 struct displaylist_backing;
 
 struct displaylist {
@@ -72,6 +79,10 @@ struct displaylist {
 	struct displaylist_backing* backing;
 #ifdef PLATFORM_PC
 	int vbo;
+#ifdef DISPLAYLIST_COMPACT
+	uint32_t first; /* this list's first vertex in the batch */
+	struct displaylist_batch* batch;
+#endif
 #endif
 };
 
@@ -99,6 +110,18 @@ void displaylist_reset(struct displaylist* l);
 void displaylist_finalize(struct displaylist* l, uint16_t vtxcnt);
 void displaylist_render(struct displaylist* l);
 void displaylist_render_immediate(struct displaylist* l, uint16_t vtxcnt);
+#ifdef DISPLAYLIST_COMPACT
+/* Uploads the finished lists `lists[order[k]]` with has[order[k]] set into one
+ * buffer, in that order, and frees their CPU copies. True when they are there
+ * (also from an earlier call). Main thread. */
+bool displaylist_batch(struct displaylist* lists, const bool* has,
+					   const uint8_t* order, size_t n);
+/* Draws `count` vertices from `first` of the buffer that `member` is in. */
+void displaylist_batch_render(const struct displaylist* member, size_t first,
+							  size_t count);
+/* Bytes in all of these buffers. */
+size_t displaylist_batch_bytes(void);
+#endif
 
 void displaylist_pos(struct displaylist* l, int16_t x, int16_t y, int16_t z);
 void displaylist_color(struct displaylist* l, uint8_t index);

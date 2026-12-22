@@ -96,8 +96,8 @@ struct server_rpc;
 #define SERVER_LOCAL_WORLD_SLOTS 2
 // View distance in chunks. The Wii's 24 MB budget caps this at 5; the PC build
 // has the memory + GPU for a deeper view (MAX_CHUNKS below scales from this).
-/* The Vita uses the PC code paths with the Wii's view sizes. */
-#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
+/* The Vita has the PC's cap; render.distance picks the radius it runs at. */
+#ifdef PLATFORM_PC
 #define MAX_VIEW_DISTANCE 10 // in chunks
 #else
 #define MAX_VIEW_DISTANCE 5 // in chunks
@@ -140,7 +140,7 @@ struct server_rpc;
 // delta to report for a value nothing shipped sets by default (config_wii.json
 // keeps its existing lod.far_view_distance; this only raises the CEILING an
 // explicit override -- config or --cw-far-view-distance -- can reach).
-#if defined(PLATFORM_PC) && !defined(PLATFORM_VITA)
+#ifdef PLATFORM_PC
 #define MAX_FAR_VIEW_DISTANCE_CAP (MAX_VIEW_DISTANCE + 6) // 10+6 == 16
 #else
 #define MAX_FAR_VIEW_DISTANCE_CAP (MAX_VIEW_DISTANCE + 11) // 5+11 == 16
@@ -501,6 +501,9 @@ struct server_local {
 	 * are active (server_local_two_anchor); single player keeps
 	 * MAX_VIEW_DISTANCE. Read through server_local_view_radius(). */
 	int split_view_radius;
+	/* The player's render distance in chunks (config render.distance), for a
+	 * single anchor. 0 = MAX_VIEW_DISTANCE. See server_local_set_view_radius. */
+	int solo_view_radius;
 	/* Opt-in split-screen far-ring view distance (config "split.far_view_distance",
 	 * default 0 = far ring OFF in split-screen, matching the 2026-09-11 ruling).
 	 * When > split_view_radius (clamped to MAX_FAR_VIEW_DISTANCE_CAP), the far
@@ -2158,7 +2161,8 @@ static inline bool server_local_two_anchor(const struct server_local* s) {
  * residency scheduler, near send, eviction keep radius and the client
  * readiness scans use. Single player: exactly MAX_VIEW_DISTANCE, so every
  * expression that reads it is textually what it was before (byte-identical
- * single-player behaviour by construction). Split: split_view_radius, never
+ * single-player behaviour by construction), unless solo_view_radius lowers
+ * it. Split: split_view_radius, never
  * above the cap. */
 /* ===== A1b production tile view ==========================================
  * server_local_tile_store_in(s, w): the te_store view of session `s`'s
@@ -2405,6 +2409,8 @@ extern int server_local_test_view_radius_override;
 #endif
 static inline int server_local_view_radius(const struct server_local* s) {
 	int r = MAX_VIEW_DISTANCE;
+	if(s && s->solo_view_radius > 0)
+		r = s->solo_view_radius;
 #ifdef CAVEWII_SERVER_LOCAL_TEST
 	if(server_local_test_view_radius_override > 0
 	   && server_local_test_view_radius_override < r)

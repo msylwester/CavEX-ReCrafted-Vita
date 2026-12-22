@@ -233,6 +233,8 @@ struct world {
 	// edit_to_visible_frames instrument) -- not a wall clock, not persisted,
 	// never read for simulation. 0 before the first world_build_chunks call.
 	uint32_t build_frame;
+	/* Leaf style of the installed meshes, see world_update_lod_views. */
+	bool leaves_fancy;
 	// H-2: live count of resident chunks currently marked mesh_urgent
 	// (chunk_mark_urgent increments; world_build_chunks decrements when a
 	// chunk settles and its mesh_urgent clears). world_build_chunks gates its

@@ -399,6 +399,11 @@ void tex_atlas_leaf_layers_drop(void) {
 
 void tex_atlas_leaf_lights_give(unsigned layer, struct tex_atlas_leaf_light* lights,
 								size_t count, size_t tile_side) {
+#ifdef PLATFORM_VITA
+	/* Its shader has no light mask, so the lights would turn leaf green. */
+	free(lights);
+	return;
+#endif
 	if(layer >= TEX_ATLAS_LEAF_LAYERS || (s_leaf_side && s_leaf_side != tile_side)
 	   || tile_side == 0 || tile_side > TEX_ATLAS_LEAF_MAX_SIDE) {
 		free(lights);

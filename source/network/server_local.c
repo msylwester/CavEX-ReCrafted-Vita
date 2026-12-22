@@ -30295,6 +30295,29 @@ void server_local_split_policy_apply(struct server_local* s) {
 	svin_set_split_accept(s->split_enabled || s->guest_gameplay);
 }
 
+static int s_view_radius_request; /* __atomic, any thread; 0 = none */
+
+void server_local_set_view_radius(struct server_local* s, int chunks) {
+	assert(s && chunks > 0);
+	if(chunks > MAX_VIEW_DISTANCE)
+		chunks = MAX_VIEW_DISTANCE;
+	s->solo_view_radius = chunks;
+	if(s->far_view_configured) /* the split policy holds the live value */
+		s->far_view_configured = chunks;
+	else
+		s->far_view_distance = chunks;
+}
+
+void server_local_request_view_radius(int chunks) {
+	__atomic_store_n(&s_view_radius_request, chunks, __ATOMIC_RELEASE);
+}
+
+static void server_local_latch_view_radius(struct server_local* s) {
+	int chunks = __atomic_exchange_n(&s_view_radius_request, 0, __ATOMIC_ACQ_REL);
+	if(chunks > 0)
+		server_local_set_view_radius(s, chunks);
+}
+
 static bool server_local_far_invisible(const struct server_local* s) {
 	if(s && s->split_far_view_distance > server_local_view_radius(s))
 		return false;
@@ -32592,7 +32615,9 @@ int server_local_world_block_ticks_w(struct server_local* s,
 		g9_capture_random(true, w->world_index, w->generation, w->current_tick);
 		if(thread_g9_handoff_enabled()) thread_g9_lease_checkpoint(); /* Existing scope only. */
 		server_world_random_tick(w, &s->rand_src, s, px, pz,
-								 MAX_VIEW_DISTANCE - 2);
+								 (s->solo_view_radius > 0
+									  ? server_local_view_radius(s)
+									  : MAX_VIEW_DISTANCE) - 2);
 		random_us = (int)(time_diff_s(r0, time_get()) * 1.0e6f);
 		g9_worst_tick_random(false);
 		g9_capture_random(false, w->world_index, w->generation, w->current_tick);
@@ -34679,6 +34704,7 @@ static bool server_local_update_body(struct server_local* s) {
 	/* W1F: Minecraft.java:1129 copies the difficulty option into the world at
 	 * the top of every runTick; one value for this whole update. */
 	server_local_latch_difficulty();
+	server_local_latch_view_radius(s);
 	bool handoff_was_ready = s->player.finished_loading && !s->input_ack_pending;
 	// FIX (regression): near_send_seq is the "now" clock for the near-send
 	// backoff table (see its doc comment) -- it must advance on EVERY call,
@@ -37724,6 +37750,7 @@ void server_local_init(struct server_local* s, bool give_test_kit,
 	// main.c publishes the configured mode before server_local_start.
 	s->far_lod_terrain_only = true;
 	s->far_lod_trees = false;
+	s->solo_view_radius = 0;
 	s->far_view_distance = MAX_FAR_VIEW_DISTANCE; // main.c overrides from config
 	// W1-c far-pick frontier cache: -1 guarantees the first far send tick
 	// builds the template regardless of stack garbage in a non-static caller

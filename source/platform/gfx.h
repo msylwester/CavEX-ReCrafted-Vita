@@ -111,6 +111,9 @@ void gfx_mode_gui_viewport(int width, int height);
 void gfx_fog_color(uint8_t r, uint8_t g, uint8_t b);
 void gfx_fog_pos(float dx, float dz, float distance);
 void gfx_fog(bool enable);
+/* PC and Vita: whether the next draw's vertices hold positions and texture
+ * coordinates as integers in 1/256 (true) or in blocks and whole textures. */
+void gfx_vertex_units(bool integer);
 // Enable the per-vertex biome tint channel for the chunk render pass. On Wii
 // this switches chunk meshes to the 2-colour-channel format + tint TEV stage;
 // on PC it is a no-op (the shader/displaylist handle the tint per list). Bracket

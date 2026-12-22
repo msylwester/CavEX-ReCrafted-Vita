@@ -82,6 +82,9 @@ struct game_state {
 		float fov;
 		float render_distance;
 		float fog_distance;
+		/* render.distance in chunks, 0 = the platform's fixed distance. The
+		 * main loop applies a change to the fog, far plane and server. */
+		int view_chunks;
 		/* Beta GameSettings.viewBobbing, default true ("bobView")
 		 * [740c583 GameSettings:21,331]; ours = "render.view_bobbing". */
 		bool view_bobbing;
@@ -174,7 +177,8 @@ struct game_state {
 	// lever for renderRainSnow -- radius 5 (default) or 10 when
 	// gameSettings.fancyGraphics. Both values are Beta-shipped; this is NOT a
 	// T2 deviation. Config "render.fancy_graphics" ("on"/"off", default
-	// "off" = radius 5), read once at startup in main.c like force_debug_overlay.
+	// "off" = radius 5; "on" on the Vita). The Vita's display settings can change
+	// it; world_update_lod_views re-meshes for the leaves.
 	bool fancy_graphics;
 	bool world_loaded;
 	// Reversible pre-commit loading screen for portal travel / Nether death.

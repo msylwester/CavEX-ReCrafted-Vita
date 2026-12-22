@@ -31,14 +31,25 @@
 #include "../../platform/input_owner.h"
 #include "../../platform/input_glyph.h"
 
+/* The Vita adds Beta's Graphics and Render Distance. */
+#ifdef PLATFORM_VITA
+#define VIDEO_WORLD_OPTIONS
+#endif
+
 enum video_id {
 	VIDEO_VIEW_BOBBING = 5, /* EnumOptions ordinal [740c583 EnumOptions]. */
+	VIDEO_RENDER_DISTANCE = 4,
+	VIDEO_GRAPHICS = 10,
 	VIDEO_SHOW_CHAT = 151,  /* ui.show_chat -- closed HUD chat visibility toggle (maintainer 2026-12-12). */
 	VIDEO_DONE = 200,
 };
 
 enum video_control_index {
-	VC_VIEW_BOBBING = 0,
+#ifdef VIDEO_WORLD_OPTIONS
+	VC_GRAPHICS,
+	VC_RENDER_DISTANCE,
+#endif
+	VC_VIEW_BOBBING,
 	VC_SHOW_CHAT,
 	VC_DONE,
 	VC_COUNT,
@@ -51,12 +62,16 @@ struct video_control {
 };
 
 static const struct video_control controls[VC_COUNT] = {
+#ifdef VIDEO_WORLD_OPTIONS
+	{VIDEO_GRAPHICS, "Graphics", true},
+	{VIDEO_RENDER_DISTANCE, "Render Distance", true},
+#endif
 	{VIDEO_VIEW_BOBBING, "View Bobbing", true},
 	{VIDEO_SHOW_CHAT, "Show Chat", true},
 	{VIDEO_DONE, "Back", true},
 };
 
-static int selected = VC_VIEW_BOBBING; /* first enabled control */
+static int selected = 0; /* first enabled control */
 static struct gutil_menu_focus focus;
 static struct gutil_menu_repeat repeat;
 static bool pointer_available;
@@ -131,11 +146,44 @@ static void opt_button(struct fep_rect r, const char* text, bool enabled, bool f
 		enabled ? 255 : 160, enabled ? 255 : 160, enabled ? 255 : 160);
 }
 static struct fep_rect video_target_rect(int target) {
+#ifdef VIDEO_WORLD_OPTIONS
+	if(target >= 0 && target < VC_DONE)
+		return opt_rect(436, 112 + target * 60, 148, 44);
+#endif
 	if(target == VC_VIEW_BOBBING) return opt_rect(476, 132, 108, 44);
 	if(target == VC_SHOW_CHAT) return opt_rect(476, 238, 108, 44);
 	if(target == VC_DONE) return opt_footer(false);
 	return fep_rect(0, 0, 0, 0);
 }
+
+#ifdef VIDEO_WORLD_OPTIONS
+static const uint8_t distances[] = {4, 6, 8, 10};
+
+/* Both take effect at once, in the main loop. */
+static void video_step_world_option(int control, int dir) {
+	if(control == VC_GRAPHICS) {
+		gstate.fancy_graphics = !gstate.fancy_graphics;
+	} else {
+		const int count = sizeof(distances) / sizeof(*distances);
+		int at = 0;
+		while(at < count - 1 && distances[at] < gstate.config.view_chunks)
+			at++;
+		gstate.config.view_chunks = distances[(at + dir + count) % count];
+	}
+	save_failed = false;
+}
+
+static bool video_store_world_options(void) {
+	return config_set_string(&gstate.config_user, "render.fancy_graphics",
+							 gstate.fancy_graphics ? "on" : "off")
+		&& config_set_int(&gstate.config_user, "render.distance",
+						  gstate.config.view_chunks);
+}
+#else
+static bool video_store_world_options(void) {
+	return true;
+}
+#endif
 
 static bool video_commit(void) {
 	int old_bobbing
@@ -150,6 +198,7 @@ static bool video_commit(void) {
 	bool applied
 		= config_set_int(&gstate.config_user, "render.view_bobbing", new_bobbing)
 		&& config_set_int(&gstate.config_user, "ui.show_chat", new_chat)
+		&& video_store_world_options()
 		&& config_save(&gstate.config_user, "config.json");
 	if(applied) {
 		gstate.config.view_bobbing = view_bobbing_value;
@@ -217,7 +266,7 @@ static void screen_video_settings_reset(struct screen* s, int width,
 	if(gstate.players[0].local_player)
 		gstate.players[0].local_player->data.local_player.capture_input = false;
 	input_pointer_enable(true);
-	selected = VC_VIEW_BOBBING;
+	selected = 0;
 	origin = GUTIL_MENU_ORIGIN_DEFAULT;
 	focus = (struct gutil_menu_focus) {0};
 	repeat = (struct gutil_menu_repeat) {0};
@@ -262,6 +311,13 @@ static void screen_video_settings_update(struct screen* s, float dt) {
 		video_refresh_labels();
 		audio_play_ui(SOUND_RANDOM_CLICK, 1.0F, 1.0F);
 	}
+#ifdef VIDEO_WORLD_OPTIONS
+	if(!up && !down && selected < VC_VIEW_BOBBING
+	   && (input_pressed(IB_GUI_LEFT) || input_pressed(IB_GUI_RIGHT))) {
+		video_step_world_option(selected, right ? 1 : -1);
+		audio_play_ui(SOUND_RANDOM_CLICK, 1.0F, 1.0F);
+	}
+#endif
 	bool click = input_pressed(IB_GUI_CLICK);
 	struct gutil_menu_decision d = gutil_menu_activate_decide((struct gutil_menu_activate_state) {
 		.pressed = click, .navigated = navigating, .pointer_valid = pointer_available,
@@ -274,6 +330,9 @@ static void screen_video_settings_update(struct screen* s, float dt) {
 		if(d.target == VC_VIEW_BOBBING) video_toggle_bobbing();
 		else if(d.target == VC_SHOW_CHAT) video_toggle_chat();
 		else if(d.target == VC_DONE) video_leave();
+#ifdef VIDEO_WORLD_OPTIONS
+		else if(d.target >= 0) video_step_world_option(d.target, 1);
+#endif
 	}
 	if(click) return;
 	if(input_pressed(IB_GUI_CLICK_ALT) || input_pressed(IB_HOME) || input_pressed(IB_INVENTORY)) {
@@ -289,6 +348,19 @@ static void screen_video_settings_render2D(struct screen* s, int width, int heig
 	opt_text(32, 22, 28, 576, "Display", false);
 	struct fep_rect panel = opt_rect(32, 100, 576, 256);
 	fep_paper(panel); fep_bevel(panel);
+#ifdef VIDEO_WORLD_OPTIONS
+	char distance[16];
+	snprintf(distance, sizeof(distance), "%d chunks", gstate.config.view_chunks);
+	const char* const names[VC_DONE]
+		= {"Graphics", "Render distance", "View bobbing", "Show chat"};
+	const char* const values[VC_DONE]
+		= {gstate.fancy_graphics ? "Fancy" : "Fast", distance,
+		   view_bobbing_value ? "On" : "Off", show_chat_value ? "On" : "Off"};
+	for(int k = 0; k < VC_DONE; k++) {
+		opt_text(60, 124 + k * 60, 20, 336, names[k], true);
+		opt_button(video_target_rect(k), values[k], true, selected == k);
+	}
+#else
 	opt_text(60, 143, 20, 336, "View bobbing", true);
 	opt_button(video_target_rect(VC_VIEW_BOBBING), view_bobbing_value ? "On" : "Off", true, selected == VC_VIEW_BOBBING);
 	if(view_bobbing_value && selected != VC_VIEW_BOBBING)
@@ -299,6 +371,7 @@ static void screen_video_settings_render2D(struct screen* s, int width, int heig
 	if(show_chat_value && selected != VC_SHOW_CHAT)
 		fep_outline(video_target_rect(VC_SHOW_CHAT), opt_px(2), 48, 48, 48, 255);
 	opt_text(60, 300, 16, 500, "Shows multiplayer chat messages while playing.", true);
+#endif
 	if(save_failed)
 		opt_text(60, 368, 16, 520,
 			"Could not save. Press Back again to leave without saving", false);

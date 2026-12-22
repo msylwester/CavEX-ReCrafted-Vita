@@ -1095,6 +1095,7 @@ static void check_matrix_set(struct chunk* c, bool* needs_matrix, float x, float
 	}
 }
 
+#ifndef DISPLAYLIST_COMPACT
 // Draw one tint-group of a chunk's per-side display lists, back-face culled by
 // camera position. base = 0 for the untinted (9-byte GX_VTXFMT0) lists, or
 // CHUNK_MESH_PARTS for the biome-tinted (12-byte GX_VTXFMT4) lists. The caller
@@ -1232,10 +1233,117 @@ static bool chunk_has_tinted(struct chunk* c, bool pass) {
 		return true;
 	return false;
 }
+#else
+/* Vertices of hidden sides that are cheaper to draw (the GPU culls them) than
+ * to leave out with one more draw call. */
+#define CHUNK_BATCH_GAP 384
+
+/* The order of a mesh's lists in its buffer. The camera sees one side of each
+ * axis when it is outside the chunk's range, and most of those combinations
+ * are neighbours here. Both tint groups have the same vertices on the Vita, so
+ * each side's pair is one range. */
+#define SIDE_PAIR(s) (s), CHUNK_MESH_PARTS + (s)
+static const uint8_t chunk_batch_order[CHUNK_MESH_LISTS] = {
+	SIDE_PAIR(SIDE_LEFT),	   SIDE_PAIR(SIDE_FRONT),
+	SIDE_PAIR(SIDE_TOP),	   SIDE_PAIR(SIDE_RIGHT),
+	SIDE_PAIR(SIDE_BACK),	   SIDE_PAIR(SIDE_BOTTOM),
+	SIDE_PAIR(12),			   SIDE_PAIR(6 + SIDE_LEFT),
+	SIDE_PAIR(6 + SIDE_FRONT), SIDE_PAIR(6 + SIDE_TOP),
+	SIDE_PAIR(6 + SIDE_RIGHT), SIDE_PAIR(6 + SIDE_BACK),
+	SIDE_PAIR(6 + SIDE_BOTTOM)};
+#undef SIDE_PAIR
+
+bool chunk_mesh_upload(struct chunk* c) {
+	return displaylist_batch(c->mesh, c->has_displist, chunk_batch_order,
+							 CHUNK_MESH_LISTS);
+}
+
+static void chunk_render_lists(struct chunk* c, const uint8_t* order, size_t n,
+							   uint32_t visible, size_t gap, float x, float z,
+							   bool* needs_matrix) {
+	const struct displaylist* member = NULL;
+	size_t first = 0, end = 0;
+
+	for(size_t k = 0; k <= n; k++) {
+		const struct displaylist* l = NULL;
+		if(k < n) {
+			l = c->mesh + order[k];
+			if(!c->has_displist[order[k]] || !l->batch || !l->index
+			   || !(visible & (1U << (order[k] % CHUNK_MESH_PARTS % 6))))
+				continue;
+			if(member && l->first <= end + gap) {
+				end = l->first + l->index;
+				continue;
+			}
+		}
+		if(member) {
+			check_matrix_set(c, needs_matrix, x, z);
+			displaylist_batch_render(member, first, end - first);
+		}
+		if(l) {
+			member = l;
+			first = l->first;
+			end = first + l->index;
+		}
+	}
+}
+
+/* The same lists in the same state as chunk_render_group, for both groups. */
+static void chunk_render_batched(struct chunk* c, bool pass, float x, float y,
+								 float z) {
+	if(!chunk_mesh_upload(c))
+		return;
+
+	uint32_t visible = 0;
+	if(y < c->y + CHUNK_SIZE)
+		visible |= 1U << SIDE_BOTTOM;
+	if(y > c->y)
+		visible |= 1U << SIDE_TOP;
+	if(x < c->x + CHUNK_SIZE)
+		visible |= 1U << SIDE_LEFT;
+	if(x > c->x)
+		visible |= 1U << SIDE_RIGHT;
+	if(z < c->z + CHUNK_SIZE)
+		visible |= 1U << SIDE_FRONT;
+	if(z > c->z)
+		visible |= 1U << SIDE_BACK;
+
+	bool needs_matrix = true;
+	if(pass) {
+		chunk_render_lists(c, chunk_batch_order + 14, 12, visible, 0, x, z,
+						   &needs_matrix);
+		return;
+	}
+
+	chunk_render_lists(c, chunk_batch_order, 12, visible, CHUNK_BATCH_GAP, x, z,
+					   &needs_matrix);
+
+#ifdef GFX_DOUBLESIDED
+	if(c->has_displist[12] && c->mesh[12].batch) {
+		check_matrix_set(c, &needs_matrix, x, z);
+		gfx_cull_func(MODE_NONE);
+		displaylist_batch_render(c->mesh + 12, c->mesh[12].first,
+								 c->mesh[12].index);
+		gfx_cull_func(MODE_BACK);
+	}
+#endif
+
+	const struct displaylist* overlay = c->mesh + CHUNK_MESH_PARTS + 12;
+	if(c->has_displist[CHUNK_MESH_PARTS + 12] && overlay->batch) {
+		check_matrix_set(c, &needs_matrix, x, z);
+		gfx_alpha_test_ref(true, RENDER_GRASS_OVERLAY_ALPHA_REF);
+		displaylist_batch_render(overlay, overlay->first, overlay->index);
+		gfx_alpha_test(true);
+	}
+}
+#endif
 
 void chunk_render(struct chunk* c, bool pass, float x, float y, float z) {
 	assert(c);
 
+#ifdef DISPLAYLIST_COMPACT
+	chunk_render_batched(c, pass, x, y, z);
+#else
 	bool needs_matrix = true;
 	/* colcap-1006 (ASTRA-CC-R5 item 2b): bracket this chunk's lists for the
 	 * pool self-test's ordered GX scene hash (displaylist_scene_hash.h);
@@ -1258,4 +1366,5 @@ void chunk_render(struct chunk* c, bool pass, float x, float y, float z) {
 	}
 	if(g_dl_scene_hash_armed)
 		dl_scene_hash_chunk_end();
+#endif
 }

@@ -669,6 +669,24 @@ static bool s_sep_origin_valid[2];
 static int s_sep_origin_dim[2];
 static float s_sep_origin_x[2], s_sep_origin_z[2];
 
+/* The applied gstate.config.view_chunks. */
+static int s_view_chunks;
+
+/* Follow the display settings' render distance and graphics level. */
+static void display_settings_apply(void) {
+	block_leaves_set_fancy(gstate.fancy_graphics);
+	if(gstate.config.view_chunks == s_view_chunks)
+		return;
+	s_view_chunks = gstate.config.view_chunks;
+	s_single_fog_distance = s_view_chunks * 16.0F;
+	s_single_render_distance = s_view_chunks * 16.0F + 32.0F;
+	if(!s_split_fog_applied) {
+		gstate.config.fog_distance = s_single_fog_distance;
+		gstate.config.render_distance = s_single_render_distance;
+	}
+	server_local_request_view_radius(s_view_chunks);
+}
+
 static void split_render_reach_apply(bool two_cameras) {
 	int reach = world_split_render_reach();
 	if(two_cameras && reach > 0 && s_split_far_view_distance > reach) {
@@ -8494,8 +8512,14 @@ int main(int argc, char** argv) {
 	// fancyGraphics [740c583]. Both are Beta-shipped values; defaulting to
 	// "off" (radius 5) is "Beta with fast graphics", not a T2 deviation.
 	{
+#ifdef PLATFORM_VITA
+		const char* fancy_default = "on";
+#else
+		const char* fancy_default = "off";
+#endif
 		const char* fg = config_read_string(&gstate.config_user,
-											"render.fancy_graphics", "off");
+											"render.fancy_graphics",
+											fancy_default);
 		gstate.fancy_graphics = strcmp(fg, "on") == 0;
 	}
 
@@ -8555,6 +8579,23 @@ int main(int argc, char** argv) {
 	}
 	if(far_vd > MAX_FAR_VIEW_DISTANCE_CAP)
 		far_vd = MAX_FAR_VIEW_DISTANCE_CAP;
+	/* render.distance: how far the player wants to see, in chunks. It replaces
+	 * the far ring and sets the server's radius to match. */
+#ifdef PLATFORM_VITA
+	const int view_default = 8; /* Beta's Normal */
+#else
+	const int view_default = 0;
+#endif
+	int view_chunks
+		= config_read_int(&gstate.config_user, "render.distance", view_default);
+	if(view_chunks > 0) {
+		view_chunks = view_chunks < 2 ? 2 : view_chunks;
+		if(view_chunks > MAX_VIEW_DISTANCE)
+			view_chunks = MAX_VIEW_DISTANCE;
+		far_vd = view_chunks;
+	} else
+		view_chunks = 0;
+	gstate.config.view_chunks = s_view_chunks = view_chunks;
 	gstate.config.render_distance = far_vd * 16.0F + 32.0F;
 	gstate.config.fog_distance = far_vd * 16.0F;
 	s_single_render_distance = gstate.config.render_distance;
@@ -9398,6 +9439,8 @@ int main(int argc, char** argv) {
 		world_set_far_storage(WORLD_FAR_STORAGE_VOXEL);
 	}
 	server.far_view_distance = far_vd; // the runtime far-ring distance (above)
+	if(view_chunks > 0)
+		server_local_set_view_radius(&server, view_chunks);
 	// T2 far-send share ("lod.far_send_near_owed", 2026-09-04, lane/far-send-share;
 	// default flipped to 8 2026-09-04, lane/far-share-default-8;
 	// docs/platform_perf_notes.md). How many still-unsent NEAR chunks the server
@@ -11847,6 +11890,7 @@ resume_main_loop:
 		 * UI admission, a superset of the old local_bound/ready/player test).
 		 * Two cameras = a real second viewport OR the synthetic second
 		 * anchor of the split hardware profiles (world_update_lod uses both). */
+		display_settings_apply();
 		world_set_server_view_radius(server_local_view_radius(&server));
 		split_render_reach_apply(view_count == 2 || s_anchor.separation > 0
 								 || s_anchor.guest);

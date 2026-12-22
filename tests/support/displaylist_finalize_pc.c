@@ -2,6 +2,7 @@
 #define PLATFORM_PC
 #define CAVEWII_DISPLAYLIST_TEST
 #include "../../source/platform/pc/displaylist.c"
+void gfx_vertex_units(bool integer) { (void)integer; }
 #include <stdio.h>
 #include <stdlib.h>
 
