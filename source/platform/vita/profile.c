@@ -4,10 +4,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <psp2/kernel/clib.h>
 #include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/threadmgr.h>
+#include <vitaGL.h>
 
 #include "../../chunk_mesher.h"
 #include "../watchdog.h"
+#include "boot.h"
 #include "profile.h"
 
 _Static_assert(WDM_MAX <= VITA_PROFILE_DRAW
@@ -37,11 +41,21 @@ static const char* const names[VITA_PROFILE_SECTIONS] = {
 	[VITA_PROFILE_DRAW + WDB_GUI] = "hud",
 	[VITA_PROFILE_DRAW + WDB_WEATHER] = "weather",
 	[VITA_PROFILE_SWAP] = "wait for gpu",
+	[VITA_PROFILE_TEXTURES] = "textures",
 };
 
 static uint64_t sums[VITA_PROFILE_SECTIONS];
 static unsigned current;
 static uint64_t since;
+
+/* One frame in this many is measured; the waits cost that frame its overlap of
+ * CPU and GPU work. */
+#define GPU_SAMPLE_FRAMES 90
+static unsigned frame_number, gpu_samples;
+static uint64_t gpu_sum;
+
+#define WATCH_STALL_SECONDS 6
+static uint32_t swaps; /* written by the main thread, read by the watch thread */
 
 void vita_profile_section(unsigned section) {
 	uint64_t now = sceKernelGetProcessTimeWide();
@@ -68,4 +82,60 @@ void vita_profile_print(unsigned frames) {
 	memset(sums, 0, sizeof(sums));
 	printf("[time] ms per frame: %s; %d chunk meshes in the queue\n", line,
 		   chunk_mesher_pending());
+	if(gpu_samples)
+		printf("[gpu] %.1f ms per frame (%u measured)\n",
+			   gpu_sum / 1e3 / gpu_samples, gpu_samples);
+	gpu_sum = gpu_samples = 0;
+}
+
+void vita_profile_before_swap(void) {
+	if(frame_number % GPU_SAMPLE_FRAMES != 1)
+		return;
+	/* The GPU was idle when this frame began, and starts on it here. */
+	uint64_t start = sceKernelGetProcessTimeWide();
+	glFinish();
+	gpu_sum += sceKernelGetProcessTimeWide() - start;
+	gpu_samples++;
+}
+
+void vita_profile_after_swap(void) {
+	__atomic_fetch_add(&swaps, 1, __ATOMIC_RELAXED);
+	if(++frame_number % GPU_SAMPLE_FRAMES == 1)
+		glFinish();
+}
+
+/* Does not use printf: the main thread may have stopped inside it. */
+static int watch(SceSize size, void* args) {
+	(void)size;
+	(void)args;
+	uint32_t last = 0;
+	unsigned seconds = 0;
+	while(true) {
+		/* The console stops this thread together with the game, so standby and
+		 * the home screen do not count. */
+		sceKernelDelayThread(1000000);
+		const uint32_t now = __atomic_load_n(&swaps, __ATOMIC_RELAXED);
+		if(now != last) {
+			if(seconds >= WATCH_STALL_SECONDS)
+				vita_log_direct("[stall] the picture moves again\n");
+			last = now;
+			seconds = 0;
+		} else if(now && ++seconds == WATCH_STALL_SECONDS) {
+			const unsigned section = __atomic_load_n(&current, __ATOMIC_RELAXED);
+			char line[128];
+			sceClibSnprintf(line, sizeof(line),
+							"[stall] no new picture for %d s, at step %u (%s)\n",
+							WATCH_STALL_SECONDS, section,
+							names[section] ? names[section] : "unnamed");
+			vita_log_direct(line);
+		}
+	}
+	return 0;
+}
+
+void vita_profile_watch(void) {
+	SceUID thread = sceKernelCreateThread("cavex watch", watch, 0x40, 0x1000, 0,
+										  SCE_KERNEL_CPU_MASK_USER_2, NULL);
+	if(thread >= 0)
+		sceKernelStartThread(thread, 0, NULL);
 }

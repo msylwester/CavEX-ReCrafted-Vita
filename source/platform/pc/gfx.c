@@ -1021,6 +1021,41 @@ void gfx_draw_quads(size_t vertex_count, const int16_t* vertices,
 	glDisableVertexAttribArray(2);
 }
 
+#ifdef GFX_QUAD_MESH
+void gfx_quad_mesh_set(struct gfx_quad_mesh* mesh,
+					   const struct gfx_quad_vertex* vertices, size_t count) {
+	assert(mesh && (vertices || !count));
+	mesh->vertices = count;
+	if(!count)
+		return;
+	if(!mesh->buffer)
+		glGenBuffers(1, &mesh->buffer);
+	glBindBuffer(GL_ARRAY_BUFFER, mesh->buffer);
+	glBufferData(GL_ARRAY_BUFFER, count * sizeof(*vertices), vertices,
+				 GL_STATIC_DRAW);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+void gfx_quad_mesh_draw(const struct gfx_quad_mesh* mesh) {
+	assert(mesh);
+	if(!mesh->vertices)
+		return;
+	const GLsizei stride = sizeof(struct gfx_quad_vertex);
+	glBindBuffer(GL_ARRAY_BUFFER, mesh->buffer);
+	glEnableVertexAttribArray(0);
+	glEnableVertexAttribArray(1);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride,
+						  (void*)offsetof(struct gfx_quad_vertex, pos));
+	glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, stride,
+						  (void*)offsetof(struct gfx_quad_vertex, color));
+	gfx_vertex_units(false);
+	glDrawArrays(GL_QUADS, 0, (GLsizei)mesh->vertices);
+	glDisableVertexAttribArray(0);
+	glDisableVertexAttribArray(1);
+	glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+#endif
+
 void gfx_draw_quads_flt(size_t vertex_count, const float* vertices,
 						const uint8_t* colors, const float* texcoords) {
 	assert(vertices && colors && texcoords);

@@ -653,6 +653,40 @@ struct block_data column_view_get_locked(struct column_view* v, unsigned index) 
 	result.torch_light = view_read(v, COLUMN_TORCH, index);
 	return result;
 }
+/* One plane of a run: a whole byte per cell in block ids and preserved pages,
+ * half a byte in the other planes. */
+struct plane_run {
+	const uint8_t* data;
+	unsigned first;
+	bool packed;
+};
+static struct plane_run plane_run(struct column_view* v, unsigned plane, unsigned index) {
+	if(v->private_data)
+		return (struct plane_run) {private_plane(v, plane), index, plane != 0};
+	unsigned entry = v->pages[plane * PAGES_PER_PLANE + index / 256];
+	if(entry)
+		return (struct plane_run) {pool_data(entry), index % 256, false};
+	return (struct plane_run) {base_plane(v->backing, plane), index, plane != 0};
+}
+static uint8_t plane_run_read(const struct plane_run* run, unsigned i) {
+	return read_plane(run->data, run->packed, run->first + i);
+}
+void column_view_get_run_locked(struct column_view* v, unsigned index,
+	unsigned count, struct block_data* out, size_t stride) {
+	assert(count > 0 && index + count <= CELLS
+		   && index / 128 == (index + count - 1) / 128);
+	const struct plane_run ids = plane_run(v, COLUMN_IDS, index);
+	const struct plane_run meta = plane_run(v, COLUMN_META, index);
+	const struct plane_run sky = plane_run(v, COLUMN_SKY, index);
+	const struct plane_run torch = plane_run(v, COLUMN_TORCH, index);
+	for(unsigned i = 0; i < count; i++, out += stride) {
+		memset(out, 0, sizeof(*out));
+		out->type = plane_run_read(&ids, i);
+		out->metadata = plane_run_read(&meta, i);
+		out->sky_light = plane_run_read(&sky, i);
+		out->torch_light = plane_run_read(&torch, i);
+	}
+}
 struct block_data column_view_get(struct column_view* v, unsigned index) {
 	thread_stripe_lock(v->backing->mutex);
 	struct block_data result = column_view_get_locked(v, index);

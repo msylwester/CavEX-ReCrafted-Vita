@@ -43,6 +43,10 @@ settle_callback world_settle_observe;
 #include "world.h"
 #include "game/client_spawner.h"
 #include "world_visibility.h"
+#ifdef PLATFORM_VITA
+#include "platform/vita/profile.h"
+#include "platform/watchdog.h"
+#endif
 
 static void world_light_repair_reset(struct world* w);
 static void world_light_repair_mark_cell(struct world* w, w_coord_t x,
@@ -3470,6 +3474,10 @@ static size_t world_build_focus_band(struct world* w, size_t tokens,
 #ifdef PLATFORM_VITA
 #define BUILD_NEAR_RINGS 1
 #define BUILD_MAX_RINGS 12
+#define BUILD_IDLE_FRAMES 8
+/* Copying the blocks of one chunk for the mesher costs the main thread most of a
+ * millisecond, so a full queue is not refilled in one frame. */
+#define BUILD_SENDS_PER_FRAME 3
 
 /* The mesher is the slow part there: a walking player leaves hundreds of chunks
  * waiting, and most of them are marked urgent because a neighbour arrived. In the
@@ -3503,8 +3511,18 @@ static size_t world_build_nearest(struct world* w, size_t tokens,
 		ilist_chunks_next(it);
 	}
 
-	w->build_focus_radius = BUILD_MAX_RINGS;
-	tokens = world_build_focus_pass(w, tokens, allow_far, false);
+	/* Looking at every resident chunk takes a millisecond or two. Once that finds
+	 * nothing to send, the chunks out of view can wait a few frames. */
+	static unsigned idle_frames;
+	if(tokens > 0 && idle_frames == 0) {
+		const size_t before = tokens;
+		w->build_focus_radius = BUILD_MAX_RINGS;
+		tokens = world_build_focus_pass(w, tokens, allow_far, false);
+		if(tokens == before)
+			idle_frames = BUILD_IDLE_FRAMES;
+	} else if(idle_frames > 0) {
+		idle_frames--;
+	}
 
 	w->build_focus_first_mesh = first_mesh;
 	w->build_focus_cx = cx;
@@ -3538,8 +3556,11 @@ size_t world_build_chunks(struct world* w, size_t tokens, bool allow_far) {
 	tokens -= refused;
 	if(tokens == 0)
 		return refused;
-	if(!w->build_focus_first_mesh)
-		return world_build_nearest(w, tokens, allow_far) + refused;
+	if(!w->build_focus_first_mesh) {
+		const size_t now
+			= tokens < BUILD_SENDS_PER_FRAME ? tokens : BUILD_SENDS_PER_FRAME;
+		return world_build_nearest(w, now, allow_far) + (tokens - now) + refused;
+	}
 #else
 	const size_t refused = 0;
 #endif
@@ -3863,8 +3884,14 @@ static size_t world_render_list(struct world* w, struct camera* c,
 		/* Beta RenderEngine.updateDynamicTextures updates fixed atlas cells
 		 * at 20 Hz. Clock-driven strip offsets would select stale baked art. */
 		glm_mat4_identity(matrix_anim);
+#ifdef PLATFORM_VITA
+		vita_profile_section(VITA_PROFILE_TEXTURES);
+#endif
 		portal_fx_anim_prepare(0);
 		dynamic_fx_anim_prepare();
+#ifdef PLATFORM_VITA
+		vita_profile_section(VITA_PROFILE_DRAW + WDB_WORLD_T);
+#endif
 		gfx_matrix_texture(true, matrix_anim);
 		gfx_bind_texture(&texture_anim);
 

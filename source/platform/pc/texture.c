@@ -249,8 +249,24 @@ void tex_gfx_subimage(struct tex_gfx* tex, int x, int y, int w, int h,
 	   || (size_t)(y + h) > tex->height)
 		return; // never write outside the atlas
 	glBindTexture(GL_TEXTURE_2D, tex->id);
-	unpack_alignment(4);
-	glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+#ifdef PLATFORM_VITA
+	/* vitaGL copies the whole texture before it changes a part of one that was
+	 * drawn lately, and the animated tiles change 20 times a second. Write into
+	 * the texture instead; a frame still being drawn may show the new tile. */
+	uint8_t* texels
+		= tex->lods <= 1 ? vglGetTexDataPointer(GL_TEXTURE_2D) : NULL;
+	if(texels) {
+		const size_t stride = ((tex->width + 7) & ~(size_t)7) * 4;
+		for(int row = 0; row < h; row++)
+			memcpy(texels + (size_t)(y + row) * stride + (size_t)x * 4,
+				   rgba + (size_t)row * w * 4, (size_t)w * 4);
+	} else
+#endif
+	{
+		unpack_alignment(4);
+		glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE,
+						rgba);
+	}
 	glBindTexture(GL_TEXTURE_2D, 0);
 	// keep the CPU mirror (tex->data) consistent for any tex_gfx_lookup
 	for(int row = 0; row < h; row++)

@@ -5,6 +5,7 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <psp2/ctrl.h>
@@ -78,6 +79,7 @@ GLFWwindow* glfwCreateWindow(int width, int height, const char* title,
 	s_window.width = width;
 	s_window.height = height;
 	s_window.cursor_mode = GLFW_CURSOR_NORMAL;
+	vita_profile_watch();
 	return &s_window;
 }
 
@@ -150,7 +152,9 @@ void glfwSwapBuffers(GLFWwindow* window) {
 	(void)window;
 	uint64_t before = sceKernelGetProcessTimeWide();
 	vita_profile_section(VITA_PROFILE_SWAP);
+	vita_profile_before_swap();
 	vglSwapBuffers(GL_FALSE);
+	vita_profile_after_swap();
 	vita_profile_section(WDM_IDLE);
 	uint64_t after = sceKernelGetProcessTimeWide();
 	if(last)
@@ -225,6 +229,17 @@ void glfwPollEvents(void) {
 		s_touch_x = s_touch_y = -1.0;
 	}
 	s_touching = down;
+
+	/* The console counts the seconds to its dimmed screen and to standby from
+	 * the last button. Tell it about every kind of input, once a second. */
+	static uint64_t last_tick;
+	const bool active = down || pad.buttons || abs(pad.lx - STICK_CENTER) > 40
+		|| abs(pad.ly - STICK_CENTER) > 40 || abs(pad.rx - STICK_CENTER) > 40
+		|| abs(pad.ry - STICK_CENTER) > 40;
+	if(active && now - last_tick > 1000000) {
+		sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
+		last_tick = now;
+	}
 }
 
 int glfwGetKey(GLFWwindow* window, int key) {

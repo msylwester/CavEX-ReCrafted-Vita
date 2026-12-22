@@ -9,10 +9,17 @@
 /* A section is an enum wd_phase_main, or one of these. */
 #define VITA_PROFILE_DRAW 32 /* + enum watchdog_draw_site */
 #define VITA_PROFILE_SWAP 48 /* waiting for the GPU and the display */
-#define VITA_PROFILE_SECTIONS 49
+#define VITA_PROFILE_TEXTURES 49 /* animated tiles */
+#define VITA_PROFILE_SECTIONS 50
 
 /* Main thread only. */
 void vita_profile_section(unsigned section);
 void vita_profile_print(unsigned frames);
+/* Right before and after the buffer swap. Now and then these wait for the GPU, to
+ * measure how long it takes for one whole frame. */
+void vita_profile_before_swap(void);
+void vita_profile_after_swap(void);
+/* Starts a thread that logs a step of the main thread that never ends. */
+void vita_profile_watch(void);
 
 #endif

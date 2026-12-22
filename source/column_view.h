@@ -103,6 +103,10 @@ void column_view_set(struct column_view* view, unsigned index,
 	struct block_data block, bool light_only);
 /* Caller holds this view's backing stripe; never hold two stripes. */
 struct block_data column_view_get_locked(struct column_view* view, unsigned index);
+/* The same for count cells from index on, all in one column. Each result goes
+ * stride entries after the one before. */
+void column_view_get_run_locked(struct column_view* view, unsigned index,
+	unsigned count, struct block_data* out, size_t stride);
 /* Observer export: compare actual presentation bytes, never a dirty/version
  * cache. Destinations are private packed planes and must not alias backing. */
 bool column_view_copy(struct column_view* view, uint8_t* ids, uint8_t* metadata,

@@ -193,6 +193,22 @@ void gfx_draw_lines(size_t vertex_count, const int16_t* vertices,
 					const uint8_t* colors);
 void gfx_draw_quads(size_t vertex_count, const int16_t* vertices,
 					const uint8_t* colors, const uint16_t* texcoords);
+#ifdef PLATFORM_VITA
+/* A draw call costs several microseconds there. One set of coloured quads
+ * without a texture, kept on the GPU between frames. */
+#define GFX_QUAD_MESH
+struct gfx_quad_vertex {
+	float pos[3];
+	uint8_t color[4];
+};
+struct gfx_quad_mesh {
+	unsigned buffer;
+	size_t vertices;
+};
+void gfx_quad_mesh_set(struct gfx_quad_mesh* mesh,
+					   const struct gfx_quad_vertex* vertices, size_t count);
+void gfx_quad_mesh_draw(const struct gfx_quad_mesh* mesh);
+#endif
 void gfx_draw_quads_flt(size_t vertex_count, const float* vertices,
 						const uint8_t* colors, const float* texcoords);
 /* SPLITMENU-PERF, test-profile builds only (CW_TEST_PROFILES=1; not defined

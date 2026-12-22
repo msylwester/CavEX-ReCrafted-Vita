@@ -2483,19 +2483,26 @@ static void chunk_mesher_gather_shared(struct chunk* c, struct block_data* bd) {
 					SETTLE(mesher_settle_observe, SET_STRIPE_END, NULL, NULL, 0,
 						   0, 0, 0);
 				}
+				if(shared) {
+					/* The columns lie along y in memory. */
+					for(int x = lo[gx]; x < hi[gx]; x++)
+						for(int z = lo[gz]; z < hi[gz]; z++)
+							column_view_get_run_locked(other->view,
+								(W2C_COORD(x) * 16 + W2C_COORD(z)) * 128 + c->y + lo[gy],
+								hi[gy] - lo[gy], &BLK_DATA(bd, x, lo[gy], z),
+								&BLK_DATA(bd, x, lo[gy] + 1, z) - &BLK_DATA(bd, x, lo[gy], z));
+					thread_stripe_unlock(other->backing->mutex);
+					continue;
+				}
 				for(int y = lo[gy]; y < hi[gy]; y++)
 					for(int z = lo[gz]; z < hi[gz]; z++)
 						for(int x = lo[gx]; x < hi[gx]; x++) {
-							if(shared)
-								BLK_DATA(bd, x, y, z) = column_view_get_locked(other->view,
-									(W2C_COORD(x) * 16 + W2C_COORD(z)) * 128 + c->y + y);
-							else if(other)
+							if(other)
 								BLK_DATA(bd, x, y, z) = chunk_get_block(other,
 									W2C_COORD(x), W2C_COORD(y), W2C_COORD(z));
 							else
 								BLK_DATA(bd, x, y, z) = chunk_lookup_block(c, x, y, z);
 						}
-				if(shared) thread_stripe_unlock(other->backing->mutex);
 			}
 }
 
