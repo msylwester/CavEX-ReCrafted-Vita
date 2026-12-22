@@ -2527,6 +2527,10 @@ void chunk_mesher_gather(struct chunk* c, struct block_data* bd) {
 	}
 }
 
+#ifdef PLATFORM_VITA
+unsigned chunk_mesher_sent;
+#endif
+
 bool chunk_mesher_send(struct chunk* c) {
 	assert(c);
 
@@ -2651,6 +2655,9 @@ bool chunk_mesher_send(struct chunk* c) {
 	__atomic_store_n(&mesher_pending,
 					 __atomic_load_n(&mesher_pending, __ATOMIC_RELAXED) + 1,
 					 __ATOMIC_RELAXED);
+#ifdef PLATFORM_VITA
+	chunk_mesher_sent++;
+#endif
 #ifdef PLATFORM_WII
 	if(mp_fill_gather) hw_mp_fill_queue(4, chunk_mesher_pending());
 #endif

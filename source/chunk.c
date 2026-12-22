@@ -1253,6 +1253,13 @@ static const uint8_t chunk_batch_order[CHUNK_MESH_LISTS] = {
 	SIDE_PAIR(6 + SIDE_BOTTOM)};
 #undef SIDE_PAIR
 
+bool chunk_has_blended(const struct chunk* c) {
+	for(size_t k = 14; k < CHUNK_MESH_LISTS; k++)
+		if(c->has_displist[chunk_batch_order[k]])
+			return true;
+	return false;
+}
+
 bool chunk_mesh_upload(struct chunk* c) {
 	return displaylist_batch(c->mesh, c->has_displist, chunk_batch_order,
 							 CHUNK_MESH_LISTS);

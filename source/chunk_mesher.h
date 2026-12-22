@@ -172,6 +172,9 @@ bool chunk_mesher_receive_budget(uint32_t budget_us);
  * False retains further results in the existing queue for the next seam. */
 bool chunk_mesher_receive_step(uint32_t budget_us);
 bool chunk_mesher_send(struct chunk* c);
+#ifdef PLATFORM_VITA
+extern unsigned chunk_mesher_sent; /* since the start; main thread */
+#endif
 /* Caller supplies (CHUNK_SIZE + 2)^3 block_data cells. */
 void chunk_mesher_gather(struct chunk* c, struct block_data* blocks);
 void chunk_mesher_gather_generic(struct chunk* c, struct block_data* blocks);

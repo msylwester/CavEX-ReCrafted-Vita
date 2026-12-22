@@ -3828,6 +3828,16 @@ void world_render_completed(struct world* w, bool new_render) {
 	}
 }
 
+#ifdef PLATFORM_VITA
+/* The visible chunks with water or ice, from the solid pass for the two passes
+ * that draw them. There are few, and walking the whole list again costs a cache
+ * miss or two for each chunk. */
+#define BLENDED_MAX 1024
+static struct chunk* s_blended[BLENDED_MAX];
+static size_t s_blended_count;
+static const struct world* s_blended_world; /* NULL: too many, or no list */
+#endif
+
 static size_t world_render_list(struct world* w, struct camera* c,
 	const struct world_render_view* result, bool pass) {
 	assert(w && c);
@@ -3860,6 +3870,10 @@ static size_t world_render_list(struct world* w, struct camera* c,
 		gfx_alpha_test(true);
 
 		ilist_chunks_it(it, w->render);
+#ifdef PLATFORM_VITA
+		s_blended_count = 0;
+		s_blended_world = result ? NULL : w;
+#endif
 
 		while(result ? steps < result->count : !ilist_chunks_end_p(it)) {
 			if(++steps > cap) {
@@ -3871,6 +3885,14 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			if(result) chunk_pre_render(chunk, c->view,
 				!FOG_DIST_LESS(chunk, c->x, c->z, FOG_DIST_NO_EFFECT));
 			chunk_render(chunk, false, c->x, c->y, c->z);
+#ifdef PLATFORM_VITA
+			if(chunk_has_blended(chunk)) {
+				if(s_blended_count < BLENDED_MAX)
+					s_blended[s_blended_count++] = chunk;
+				else
+					s_blended_world = NULL;
+			}
+#endif
 			thread_main_pacing_checkpoint_at(THREAD_PACING_RENDER);
 			in_view++;
 			if(!result) ilist_chunks_next(it);
@@ -3899,6 +3921,13 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			if(t_pass == 1)
 				gfx_write_buffers(true, false, true);
 
+#ifdef PLATFORM_VITA
+			if(!result && s_blended_world == w) {
+				for(size_t k = 0; k < s_blended_count; k++)
+					chunk_render(s_blended[k], true, c->x, c->y, c->z);
+				continue;
+			}
+#endif
 			steps = 0;
 			ilist_chunks_it(it, w->render);
 			while(result ? steps < result->count : !ilist_chunks_end_p(it)) {
@@ -3917,6 +3946,9 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			}
 		}
 
+#ifdef PLATFORM_VITA
+		s_blended_world = NULL; /* good for this frame only */
+#endif
 		gfx_matrix_texture(false, NULL);
 		gfx_write_buffers(true, true, true);
 	}

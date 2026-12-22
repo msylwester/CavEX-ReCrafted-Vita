@@ -12811,9 +12811,20 @@ resume_main_loop:
 					if(owner->in_water || lava)
 						in_liquid = gfx_fog_liquid(lava ? 2.0F : 0.1F);
 					if(in_liquid) {
-						vatmos[0] = lava ? 153.0F : 5.0F;
-						vatmos[1] = lava ? 25.0F : 5.0F;
-						vatmos[2] = lava ? 0.0F : 51.0F;
+						/* Beta's factor fogColor1 at normal render distance: a
+						 * third of it follows the light at the eye. */
+						struct underwater_overlay_color light
+							= underwater_overlay_tint(
+								eye.sky_light, eye.torch_light,
+								daytime_skylight_subtracted(
+									daytime_light_sun_dimension(venv.daytime,
+																venv.dimension),
+									venv.rain_strength, venv.thunder_strength),
+								world_dimension_light(vscope.terrain));
+						const float dim = (2.0F + light.r / 255.0F) / 3.0F;
+						vatmos[0] = (lava ? 153.0F : 5.0F) * dim;
+						vatmos[1] = (lava ? 25.0F : 5.0F) * dim;
+						vatmos[2] = (lava ? 0.0F : 51.0F) * dim;
 						gfx_fog_color(vatmos[0], vatmos[1], vatmos[2]);
 					} else if(!clin_world_payloads_enabled()) {
 						gfx_fog_color(atmosphere_color[0], atmosphere_color[1],

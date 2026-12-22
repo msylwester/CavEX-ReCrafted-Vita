@@ -94,7 +94,7 @@ The `[time]` line after it splits a frame of the main thread by step, in
 milliseconds. `wait for gpu` is the time until the screen can be updated again.
 
 `[gpu]` is how long the graphics chip needs for one frame, measured once in 90
-frames. Chunks have shaders of their own that give the same picture as the
+frames. Most things are drawn with shaders that give the same picture as the
 general one with less work. With `debug.compare_shaders` set to 1 in
 `config_vita.json` every other ten seconds use the general shader, to compare.
 

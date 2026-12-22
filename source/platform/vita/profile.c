@@ -80,8 +80,10 @@ void vita_profile_print(unsigned frames) {
 	}
 	line[used] = 0;
 	memset(sums, 0, sizeof(sums));
-	printf("[time] ms per frame: %s; %d chunk meshes in the queue\n", line,
-		   chunk_mesher_pending());
+	static unsigned sent;
+	printf("[time] ms per frame: %s; %d chunk meshes in the queue, %u sent\n", line,
+		   chunk_mesher_pending(), chunk_mesher_sent - sent);
+	sent = chunk_mesher_sent;
 	if(gpu_samples)
 		printf("[gpu] %.1f ms per frame (%u measured)\n",
 			   gpu_sum / 1e3 / gpu_samples, gpu_samples);

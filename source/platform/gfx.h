@@ -121,8 +121,8 @@ void gfx_vertex_units(bool integer);
 /* The next chunk draws use no texture with see-through pixels, so they can do
  * without the alpha test even when it is on. */
 void gfx_no_holes(bool enable);
-/* Whether chunks get shaders of their own (the default). */
-void gfx_chunk_programs(bool enable);
+/* Whether the shaders without switches are used (the default). */
+void gfx_fast_programs(bool enable);
 #endif
 // Enable the per-vertex biome tint channel for the chunk render pass. On Wii
 // this switches chunk meshes to the 2-colour-channel format + tint TEV stage;

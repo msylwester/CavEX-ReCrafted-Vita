@@ -277,6 +277,8 @@ void chunk_mesh_release(struct chunk* c);
 #ifdef DISPLAYLIST_COMPACT
 /* Move the installed mesh to its GL buffer (see displaylist_batch). */
 bool chunk_mesh_upload(struct chunk* c);
+/* Whether the installed mesh has anything for the water pass. */
+bool chunk_has_blended(const struct chunk* c);
 #endif
 void chunk_init(struct chunk* c, struct world* world, w_coord_t x, w_coord_t y,
 				w_coord_t z);

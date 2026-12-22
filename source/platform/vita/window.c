@@ -146,15 +146,15 @@ static void frame_log(uint32_t work_us, uint32_t frame_us) {
 		   (unsigned)(vglMemFree(VGL_MEM_RAM) >> 20));
 	vita_profile_print((unsigned)frames);
 	/* config_vita.json, debug.compare_shaders = 1: every other line is with the
-	 * general shader, to see what the shaders for chunks save. */
+	 * general shader, to see what the fast ones save. */
 	static int compare = -1;
 	static bool general;
 	if(compare < 0)
 		compare = config_read_int(&gstate.config_user, "debug.compare_shaders", 0);
 	if(compare == 1) {
-		printf("[gpu] that was with the %s shader\n", general ? "general" : "chunk");
+		printf("[gpu] that was with the %s shader\n", general ? "general" : "fast");
 		general = !general;
-		gfx_chunk_programs(!general);
+		gfx_fast_programs(!general);
 	}
 	frames = late = work_max = 0;
 	work_sum = frame_sum = calls_sum = tris_sum = 0;
