@@ -154,6 +154,13 @@ static void frame_log(uint32_t work_us, uint32_t frame_us) {
 	static bool general;
 	if(compare < 0)
 		compare = config_read_int(&gstate.config_user, "debug.compare_shaders", 0);
+	if(compare == 2) {
+		static bool mixed;
+		vita_profile_report("[gpu] that was with leaves %s\n",
+							mixed ? "in each chunk" : "after everything solid");
+		mixed = !mixed;
+		world_render_mix_cutouts(mixed);
+	}
 	if(compare == 1) {
 		vita_profile_report("[gpu] that was with the %s shader\n", general ? "general" : "fast");
 		general = !general;

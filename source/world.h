@@ -595,6 +595,10 @@ void world_update_lod_views(struct world*, struct camera* const*, size_t count);
 void world_pre_render(struct world* w, struct camera* c, mat4 view);
 void world_pre_render_clear(struct world* w);
 void world_redraw_chunks(struct world* w);
+#ifdef DISPLAYLIST_COMPACT
+/* Draws each chunk's leaves with its solid parts, not after all of them. */
+void world_render_mix_cutouts(bool enable);
+#endif
 size_t world_render(struct world* w, struct camera* c, bool pass);
 bool world_aabb_intersection(struct world* w, struct AABB* a);
 size_t world_loaded_chunks(struct world* w);

@@ -3856,7 +3856,7 @@ void world_render_completed(struct world* w, bool new_render) {
 	}
 }
 
-#ifdef PLATFORM_VITA
+#ifdef DISPLAYLIST_COMPACT
 /* The visible chunks with water or ice, from the solid pass for the two passes
  * that draw them. There are few, and walking the whole list again costs a cache
  * miss or two for each chunk. */
@@ -3864,6 +3864,16 @@ void world_render_completed(struct world* w, bool new_render) {
 static struct chunk* s_blended[BLENDED_MAX];
 static size_t s_blended_count;
 static const struct world* s_blended_world; /* NULL: too many, or no list */
+
+/* The same for leaves and plants. The GPU leaves out what is hidden behind a
+ * surface, but not behind texels that a shader may still discard. So all solid
+ * parts go first, and most of what is behind them costs nothing. */
+static struct chunk* s_cutout[BLENDED_MAX];
+static bool s_cutout_mixed; /* for comparison: each chunk's parts together */
+
+void world_render_mix_cutouts(bool enable) {
+	s_cutout_mixed = enable;
+}
 #endif
 
 static size_t world_render_list(struct world* w, struct camera* c,
@@ -3898,9 +3908,10 @@ static size_t world_render_list(struct world* w, struct camera* c,
 		gfx_alpha_test(true);
 
 		ilist_chunks_it(it, w->render);
-#ifdef PLATFORM_VITA
+#ifdef DISPLAYLIST_COMPACT
 		s_blended_count = 0;
 		s_blended_world = result ? NULL : w;
+		size_t cutout_count = 0;
 #endif
 
 		while(result ? steps < result->count : !ilist_chunks_end_p(it)) {
@@ -3912,8 +3923,15 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			struct chunk* chunk = result ? result->chunks[steps - 1] : ilist_chunks_ref(it);
 			if(result) chunk_pre_render(chunk, c->view,
 				!FOG_DIST_LESS(chunk, c->x, c->z, FOG_DIST_NO_EFFECT));
+#ifdef DISPLAYLIST_COMPACT
+			if(cutout_count < BLENDED_MAX && !s_cutout_mixed) {
+				chunk_render_part(chunk, CHUNK_PART_SOLID, c->x, c->y, c->z);
+				if(chunk_has_cutouts(chunk))
+					s_cutout[cutout_count++] = chunk;
+			} else
+#endif
 			chunk_render(chunk, false, c->x, c->y, c->z);
-#ifdef PLATFORM_VITA
+#ifdef DISPLAYLIST_COMPACT
 			if(chunk_has_blended(chunk)) {
 				if(s_blended_count < BLENDED_MAX)
 					s_blended[s_blended_count++] = chunk;
@@ -3925,6 +3943,10 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			in_view++;
 			if(!result) ilist_chunks_next(it);
 		}
+#ifdef DISPLAYLIST_COMPACT
+		for(size_t k = 0; k < cutout_count; k++)
+			chunk_render_part(s_cutout[k], CHUNK_PART_CUTOUT, c->x, c->y, c->z);
+#endif
 	} else {
 		gfx_alpha_test(false);
 		gfx_blending(MODE_BLEND);
@@ -3949,7 +3971,7 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			if(t_pass == 1)
 				gfx_write_buffers(true, false, true);
 
-#ifdef PLATFORM_VITA
+#ifdef DISPLAYLIST_COMPACT
 			if(!result && s_blended_world == w) {
 				for(size_t k = 0; k < s_blended_count; k++)
 					chunk_render(s_blended[k], true, c->x, c->y, c->z);
@@ -3974,7 +3996,7 @@ static size_t world_render_list(struct world* w, struct camera* c,
 			}
 		}
 
-#ifdef PLATFORM_VITA
+#ifdef DISPLAYLIST_COMPACT
 		s_blended_world = NULL; /* good for this frame only */
 #endif
 		gfx_matrix_texture(false, NULL);

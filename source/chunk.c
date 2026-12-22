@@ -1286,12 +1286,22 @@ bool chunk_has_blended(const struct chunk* c) {
 
 bool chunk_mesh_upload(struct chunk* c) {
 	return displaylist_batch(c->mesh, c->has_displist, chunk_batch_order,
-							 CHUNK_MESH_LISTS);
+							 CHUNK_MESH_LISTS, 12, texture_terrain.holes);
 }
 
+bool chunk_has_cutouts(const struct chunk* c) {
+	for(size_t k = 0; k < 14; k++) {
+		const uint8_t list = chunk_batch_order[k];
+		if(c->has_displist[list] && (k >= 12 || c->mesh[list].cut_count))
+			return true;
+	}
+	return false;
+}
+
+/* cut: the see-through parts of the lists, not the solid ones. */
 static void chunk_render_lists(struct chunk* c, const uint8_t* order, size_t n,
-							   uint32_t visible, size_t gap, float x, float z,
-							   bool* needs_matrix) {
+							   bool cut, uint32_t visible, size_t gap, float x,
+							   float z, bool* needs_matrix) {
 	const struct displaylist* member = NULL;
 	size_t first = 0, end = 0;
 	bool holes = false;
@@ -1299,14 +1309,19 @@ static void chunk_render_lists(struct chunk* c, const uint8_t* order, size_t n,
 
 	for(size_t k = 0; k <= n; k++) {
 		const struct displaylist* l = NULL;
+		size_t from = 0, count = 0;
 		if(k < n) {
 			l = c->mesh + order[k];
-			if(!c->has_displist[order[k]] || !l->batch || !l->index
+			if(!c->has_displist[order[k]] || !l->batch
 			   || !(visible & (1U << (order[k] % CHUNK_MESH_PARTS % 6))))
 				continue;
-			if(member && l->first <= end + gap) {
-				end = l->first + l->index;
-				holes = holes || USES_HOLES(l);
+			from = cut ? l->cut_first : l->first;
+			count = cut ? l->cut_count : l->index - l->cut_count;
+			if(!count)
+				continue;
+			if(member && from <= end + gap) {
+				end = from + count;
+				holes = holes || cut || USES_HOLES(l);
 				continue;
 			}
 		}
@@ -1318,17 +1333,17 @@ static void chunk_render_lists(struct chunk* c, const uint8_t* order, size_t n,
 		}
 		if(l) {
 			member = l;
-			first = l->first;
-			end = first + l->index;
-			holes = USES_HOLES(l);
+			first = from;
+			end = from + count;
+			holes = cut || USES_HOLES(l);
 		}
 	}
 #undef USES_HOLES
 }
 
 /* The same lists in the same state as chunk_render_group, for both groups. */
-static void chunk_render_batched(struct chunk* c, bool pass, float x, float y,
-								 float z) {
+static void chunk_render_batched(struct chunk* c, unsigned parts, float x,
+								 float y, float z) {
 	if(!chunk_mesh_upload(c))
 		return;
 
@@ -1347,14 +1362,16 @@ static void chunk_render_batched(struct chunk* c, bool pass, float x, float y,
 		visible |= 1U << SIDE_BACK;
 
 	bool needs_matrix = true;
-	if(pass) {
-		chunk_render_lists(c, chunk_batch_order + 14, 12, visible, 0, x, z,
+	if(parts & CHUNK_PART_BLENDED)
+		chunk_render_lists(c, chunk_batch_order + 14, 12, false, visible, 0, x, z,
 						   &needs_matrix);
+	if(parts & CHUNK_PART_SOLID)
+		chunk_render_lists(c, chunk_batch_order, 12, false, visible,
+						   CHUNK_BATCH_GAP, x, z, &needs_matrix);
+	if(!(parts & CHUNK_PART_CUTOUT))
 		return;
-	}
-
-	chunk_render_lists(c, chunk_batch_order, 12, visible, CHUNK_BATCH_GAP, x, z,
-					   &needs_matrix);
+	chunk_render_lists(c, chunk_batch_order, 12, true, visible, CHUNK_BATCH_GAP,
+					   x, z, &needs_matrix);
 
 #ifdef GFX_DOUBLESIDED
 	if(c->has_displist[12] && c->mesh[12].batch) {
@@ -1374,13 +1391,20 @@ static void chunk_render_batched(struct chunk* c, bool pass, float x, float y,
 		gfx_alpha_test(true);
 	}
 }
+
+void chunk_render_part(struct chunk* c, enum chunk_part part, float x, float y,
+					   float z) {
+	assert(c);
+	chunk_render_batched(c, part, x, y, z);
+}
 #endif
 
 void chunk_render(struct chunk* c, bool pass, float x, float y, float z) {
 	assert(c);
 
 #ifdef DISPLAYLIST_COMPACT
-	chunk_render_batched(c, pass, x, y, z);
+	chunk_render_batched(c, pass ? CHUNK_PART_BLENDED
+								 : CHUNK_PART_SOLID | CHUNK_PART_CUTOUT, x, y, z);
 #else
 	bool needs_matrix = true;
 	/* colcap-1006 (ASTRA-CC-R5 item 2b): bracket this chunk's lists for the

@@ -101,6 +101,7 @@ milliseconds. `wait for gpu` is the time until the screen can be updated again.
 frames. Most things are drawn with shaders that give the same picture as the
 general one with less work. With `debug.compare_shaders` set to 1 in
 `config_vita.json` every other ten seconds use the general shader, to compare.
+With 2 they draw leaves and plants chunk by chunk, not after everything solid.
 
 `[stall]` means that the main thread sent no new picture for six seconds, and
 names the step it was in. Standby and the home screen do not cause it.
