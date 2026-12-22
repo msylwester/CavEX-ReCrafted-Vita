@@ -19,6 +19,10 @@ void vita_profile_section(unsigned section);
 /* Ends a frame in which the main thread worked this long. */
 void vita_profile_frame(uint32_t work_us);
 void vita_profile_print(unsigned frames);
+/* Add a line to the next report in the log, and hand it over for writing. */
+void vita_profile_report(const char* format, ...)
+	__attribute__((format(printf, 1, 2)));
+void vita_profile_report_end(void);
 /* Right before and after the buffer swap. Now and then these wait for the GPU, to
  * measure how long it takes for one whole frame. */
 void vita_profile_before_swap(void);

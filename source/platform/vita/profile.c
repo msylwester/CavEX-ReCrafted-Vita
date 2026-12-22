@@ -1,5 +1,7 @@
 /* Copyright (c) 2026 CavEX: ReCrafted Vita port contributors.
  * SPDX-License-Identifier: GPL-3.0-or-later */
+#include <stdarg.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -58,7 +60,33 @@ static unsigned frame_number, gpu_samples;
 static uint64_t gpu_sum;
 
 #define WATCH_STALL_SECONDS 6
+/* Lines for the log, written by the watch thread: writing to the memory card
+ * takes the main thread tens of milliseconds. */
+static char report[2048];
+static size_t report_used; /* main thread */
+static bool report_ready; /* the watch thread may read it */
+
 static uint32_t swaps; /* written by the main thread, read by the watch thread */
+
+void vita_profile_report(const char* format, ...) {
+	if(__atomic_load_n(&report_ready, __ATOMIC_ACQUIRE))
+		return; /* the last one is not written yet */
+	va_list args;
+	va_start(args, format);
+	int n = vsnprintf(report + report_used, sizeof(report) - report_used, format,
+					  args);
+	va_end(args);
+	if(n > 0 && (size_t)n < sizeof(report) - report_used)
+		report_used += (size_t)n;
+	report[report_used] = 0;
+}
+
+void vita_profile_report_end(void) {
+	if(__atomic_load_n(&report_ready, __ATOMIC_ACQUIRE))
+		return;
+	report_used = 0;
+	__atomic_store_n(&report_ready, true, __ATOMIC_RELEASE);
+}
 
 void vita_profile_section(unsigned section) {
 	uint64_t now = sceKernelGetProcessTimeWide();
@@ -103,16 +131,16 @@ void vita_profile_print(unsigned frames) {
 	list_sections(line, sizeof(line), ms, 0.05);
 	memset(sums, 0, sizeof(sums));
 	static unsigned sent;
-	printf("[time] ms per frame: %s; %d chunk meshes in the queue, %u sent\n", line,
+	vita_profile_report("[time] ms per frame: %s; %d chunk meshes in the queue, %u sent\n", line,
 		   chunk_mesher_pending(), chunk_mesher_sent - sent);
 	sent = chunk_mesher_sent;
 	for(unsigned k = 0; k < VITA_PROFILE_SECTIONS; k++)
 		ms[k] = slowest[k] / 1e3;
 	list_sections(line, sizeof(line), ms, 1.0);
-	printf("[slowest] frame of %.1f ms: %s\n", slowest_work / 1e3, line);
+	vita_profile_report("[slowest] frame of %.1f ms: %s\n", slowest_work / 1e3, line);
 	slowest_work = 0;
 	if(gpu_samples)
-		printf("[gpu] %.1f ms per frame (%u measured)\n",
+		vita_profile_report("[gpu] %.1f ms per frame (%u measured)\n",
 			   gpu_sum / 1e3 / gpu_samples, gpu_samples);
 	gpu_sum = gpu_samples = 0;
 }
@@ -143,6 +171,10 @@ static int watch(SceSize size, void* args) {
 		/* The console stops this thread together with the game, so standby and
 		 * the home screen do not count. */
 		sceKernelDelayThread(1000000);
+		if(__atomic_load_n(&report_ready, __ATOMIC_ACQUIRE)) {
+			vita_log_direct(report);
+			__atomic_store_n(&report_ready, false, __ATOMIC_RELEASE);
+		}
 		const uint32_t now = __atomic_load_n(&swaps, __ATOMIC_RELAXED);
 		if(now != last) {
 			if(seconds >= WATCH_STALL_SECONDS)
