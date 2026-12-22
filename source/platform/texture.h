@@ -78,9 +78,11 @@ struct tex_gfx {
 	uint8_t lods;
 	bool linear;
 #ifdef PLATFORM_PC
-	/* An atlas only: one bit for each of its 16 x 16 squares that has pixels the
-	 * alpha test drops, row by row. */
-	uint16_t holes[16];
+	/* The block atlas only: one bit for each of its cells that has see-through
+	 * pixels, row by row. A cell takes 18/256 of the atlas: its texture from 3
+	 * to 18 (TEX_OFFSET) and a border around that. */
+#define TEX_HOLES_CELL(coord) ((coord) < 2 ? 0 : ((coord) - 2) / 18)
+	uint16_t holes[15];
 #endif
 };
 

@@ -81,7 +81,7 @@ struct displaylist {
 	int vbo;
 #ifdef DISPLAYLIST_COMPACT
 	uint32_t first; /* this list's first vertex in the batch */
-	uint16_t squares[16]; /* of the atlas (16 x 16 in all) that it uses */
+	uint16_t cells[15]; /* of the atlas that it uses, like tex_gfx.holes */
 	struct displaylist_batch* batch;
 #endif
 #endif
@@ -117,10 +117,10 @@ void displaylist_render_immediate(struct displaylist* l, uint16_t vtxcnt);
  * (also from an earlier call). Main thread. */
 bool displaylist_batch(struct displaylist* lists, const bool* has,
 					   const uint8_t* order, size_t n);
-/* Whether a list uses one of the squares of the atlas set in `holes` (struct
+/* Whether a list uses one of the atlas cells set in `holes` (struct
  * tex_gfx). `member` is a list after displaylist_batch. */
 bool displaylist_batch_uses(const struct displaylist* member,
-							const uint16_t holes[16]);
+							const uint16_t holes[15]);
 /* Draws `count` vertices from `first` of the buffer that `member` is in. */
 void displaylist_batch_render(const struct displaylist* member, size_t first,
 							  size_t count);

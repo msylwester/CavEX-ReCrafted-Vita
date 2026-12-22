@@ -209,7 +209,8 @@ bool tex_gfx_load_atlas(struct tex_gfx* tex, void* img, size_t width,
 	for(size_t y = 0; y < height; y++)
 		for(size_t x = 0; x < width; x++)
 			if(tex->data[(y * width + x) * 4 + 3] < 255)
-				tex->holes[y * 16 / height] |= 1U << (x * 16 / width);
+				tex->holes[TEX_HOLES_CELL(y * 256 / height)]
+					|= 1U << TEX_HOLES_CELL(x * 256 / width);
 	return true;
 }
 
