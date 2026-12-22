@@ -5,6 +5,9 @@ uniform mat4 proj;
 uniform mat4 texm;
 
 uniform bool enable_lighting;
+// Above 0: the camera is in a liquid. v_pos is then the distance from the eye on
+// each axis times this density, see fragment.shader.
+uniform float fog_density;
 uniform float lighting[256];
 
 attribute vec3 a_pos;
@@ -34,7 +37,7 @@ void main() {
 		v_untinted = a_color;
 	}
 
-	v_pos = a_pos;
+	v_pos = fog_density > 0.0 ? (mv * vec4(a_pos, 1.0)).xyz * fog_density : a_pos;
 	v_texcoord = (texm * vec4(a_texcoord, 0.0, 1.0)).xy;
 	gl_Position = proj * mv  * vec4(a_pos, 1.0);
 }

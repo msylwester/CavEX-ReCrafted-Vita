@@ -23,6 +23,7 @@ static const char vita_vertex_shader[] =
 	"uniform float enable_lighting;\n"
 	"uniform float sky_subtract;\n"
 	"uniform float light_floor;\n"
+	"uniform float fog_density;\n"
 	"void main(\n"
 	"	float3 a_pos,\n"
 	"	float4 a_color,\n"
@@ -40,7 +41,7 @@ static const char vita_vertex_shader[] =
 	"	} else {\n"
 	"		v_color = a_color;\n"
 	"	}\n"
-	"	v_pos = a_pos;\n"
+	"	v_pos = fog_density > 0.0f ? mul(float4(a_pos, 1.0f), mv).xyz * fog_density : a_pos;\n"
 	"	v_texcoord = mul(float4(a_texcoord, 0.0f, 1.0f), texm).xy;\n"
 	"	v_position = mul(mul(float4(a_pos, 1.0f), mv), proj);\n"
 	"}\n";
@@ -53,6 +54,7 @@ static const char vita_fragment_shader[] =
 	"uniform float enable_fog;\n"
 	"uniform float2 fog_delta;\n"
 	"uniform float fog_distance;\n"
+	"uniform float fog_density;\n"
 	"uniform float3 fog_color;\n"
 	"uniform float3 tint_color;\n"
 	"uniform float tint_amount;\n"
@@ -68,7 +70,9 @@ static const char vita_fragment_shader[] =
 	"	if(enable_alpha > 0.5f && frag.a < alpha_ref)\n"
 	"		discard;\n"
 	"	float fog = 0.0f;\n"
-	"	if(enable_fog > 0.5f)\n"
+	"	if(enable_fog > 0.5f && fog_density > 0.0f)\n"
+	"		fog = 1.0f - exp(-length(v_pos));\n"
+	"	else if(enable_fog > 0.5f)\n"
 	"		fog = saturate((length(fog_delta + v_pos.xz) - fog_distance * 0.25f)\n"
 	"			/ (fog_distance * 0.75f));\n"
 	"	frag.rgb *= tint_modulate;\n"
@@ -77,8 +81,8 @@ static const char vita_fragment_shader[] =
 	"}\n";
 
 /* The same picture for chunks alone, which fill most of the screen: always lit
- * and textured, never tinted as a whole. "#define FOG" and "#define CUTOUT" go in
- * front as needed. Without discard the GPU skips what is hidden behind nearer
+ * and textured, never tinted as a whole. "#define FOG" (or "#define LIQUID_FOG", for
+ * a camera in water or lava) and "#define CUTOUT" go in front as needed. Without discard the GPU skips what is hidden behind nearer
  * blocks. The fog's distance goes from vertex to pixel already scaled. */
 static const char vita_chunk_vertex_shader[] =
 	"uniform float4x4 mv;\n"
@@ -87,6 +91,7 @@ static const char vita_chunk_vertex_shader[] =
 	"uniform float sky_subtract;\n"
 	"uniform float light_floor;\n"
 	"uniform float3 fog;\n"
+	"uniform float fog_density;\n"
 	"void main(\n"
 	"	float3 a_pos,\n"
 	"	float4 a_color,\n"
@@ -98,6 +103,9 @@ static const char vita_chunk_vertex_shader[] =
 	"#ifdef FOG\n"
 	"	, out float2 v_fog : TEXCOORD2\n"
 	"#endif\n"
+	"#ifdef LIQUID_FOG\n"
+	"	, out float3 v_fog : TEXCOORD2\n"
+	"#endif\n"
 	"	)\n"
 	"{\n"
 	"	float level = clamp(max(a_light.y, a_light.x - sky_subtract), 0.0f, 15.0f) / 15.0f;\n"
@@ -107,6 +115,9 @@ static const char vita_chunk_vertex_shader[] =
 	"#ifdef FOG\n"
 	"	v_fog = (a_pos.xz + fog.xy) * fog.z;\n"
 	"#endif\n"
+	"#ifdef LIQUID_FOG\n"
+	"	v_fog = mul(float4(a_pos, 1.0f), mv).xyz * fog_density;\n"
+	"#endif\n"
 	"	v_position = mul(mul(float4(a_pos, 1.0f), mv), proj);\n"
 	"}\n";
 
@@ -115,14 +126,15 @@ static const char vita_chunk_fragment_shader[] =
 	"#ifdef CUTOUT\n"
 	"uniform float alpha_ref;\n"
 	"#endif\n"
-	"#ifdef FOG\n"
 	"uniform float3 fog_color;\n"
-	"#endif\n"
 	"half4 main(\n"
 	"	float2 v_texcoord : TEXCOORD0,\n"
 	"	float3 v_color : TEXCOORD1\n"
 	"#ifdef FOG\n"
 	"	, float2 v_fog : TEXCOORD2\n"
+	"#endif\n"
+	"#ifdef LIQUID_FOG\n"
+	"	, float3 v_fog : TEXCOORD2\n"
 	"#endif\n"
 	"	) : COLOR\n"
 	"{\n"
@@ -134,6 +146,10 @@ static const char vita_chunk_fragment_shader[] =
 	"	frag.rgb *= (half3)v_color;\n"
 	"#ifdef FOG\n"
 	"	half fog = saturate(length(v_fog) - 1.0f / 3.0f);\n"
+	"	frag.rgb = lerp(frag.rgb, (half3)fog_color, fog);\n"
+	"#endif\n"
+	"#ifdef LIQUID_FOG\n"
+	"	half fog = 1.0f - exp(-length(v_fog));\n"
 	"	frag.rgb = lerp(frag.rgb, (half3)fog_color, fog);\n"
 	"#endif\n"
 	"	return frag;\n"

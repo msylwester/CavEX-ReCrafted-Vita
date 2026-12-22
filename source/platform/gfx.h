@@ -111,6 +111,9 @@ void gfx_mode_gui_viewport(int width, int height);
 void gfx_fog_color(uint8_t r, uint8_t g, uint8_t b);
 void gfx_fog_pos(float dx, float dz, float distance);
 void gfx_fog(bool enable);
+/* Fog for a camera in a liquid: 1 - exp(-density * distance in blocks) in place of
+ * the linear one. 0 turns it off. False when the platform does not have it. */
+bool gfx_fog_liquid(float density);
 /* PC and Vita: whether the next draw's vertices hold positions and texture
  * coordinates as integers in 1/256 (true) or in blocks and whole textures. */
 void gfx_vertex_units(bool integer);

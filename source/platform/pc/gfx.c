@@ -199,6 +199,7 @@ static struct {
 		fog_color,
 		fog_delta,
 		fog_distance,
+		fog_density,
 		enable_fog,
 		enable_tint_mask,
 		tint_mask,
@@ -213,18 +214,20 @@ static struct {
  * uniform of one program, whichever program is in use. */
 #define CHUNK_CUTOUT 1
 #define CHUNK_FOG 2
+#define CHUNK_LIQUID_FOG 4
+#define CHUNK_PROGRAMS 6
 struct chunk_program {
 	GLuint program;
-	GLint mv, proj, texm, sky_subtract, light_floor, fog, fog_color, alpha_ref;
+	GLint mv, proj, texm, sky_subtract, light_floor, fog, fog_density, fog_color, alpha_ref;
 	unsigned version; /* of chunk_state, as uploaded */
 };
-static struct chunk_program chunk_programs[4];
+static struct chunk_program chunk_programs[CHUNK_PROGRAMS];
 
 /* What the calls below set in the general program, for the chunk programs. */
 static struct {
 	mat4 proj;
 	float fog_color[3];
-	float sky_subtract, light_floor, alpha_ref;
+	float sky_subtract, light_floor, alpha_ref, fog_density;
 	unsigned version; /* counts changes of the values above */
 	bool fog, alpha, texture, lighting, tint, modulate, no_holes;
 } chunk_state = {.version = 1};
@@ -251,6 +254,7 @@ static void uniform_locations(void) {
 	uniform.fog_color = glGetUniformLocation(shader_prog, "fog_color");
 	uniform.fog_delta = glGetUniformLocation(shader_prog, "fog_delta");
 	uniform.fog_distance = glGetUniformLocation(shader_prog, "fog_distance");
+	uniform.fog_density = glGetUniformLocation(shader_prog, "fog_density");
 	uniform.enable_fog = glGetUniformLocation(shader_prog, "enable_fog");
 	uniform.enable_tint_mask = glGetUniformLocation(shader_prog, "enable_tint_mask");
 	uniform.tint_mask = glGetUniformLocation(shader_prog, "tint_mask");
@@ -284,11 +288,13 @@ static void* gfx_read_shader(const char* name) {
 
 #ifdef PLATFORM_VITA
 static void chunk_programs_create(void) {
-	for(size_t k = 0; k < 4; k++) {
+	for(size_t k = 0; k < CHUNK_PROGRAMS; k++) {
 		struct chunk_program* p = chunk_programs + k;
 		char vertex[sizeof(vita_chunk_vertex_shader) + 64];
 		char fragment[sizeof(vita_chunk_fragment_shader) + 64];
-		const char* fog = k & CHUNK_FOG ? "#define FOG\n" : "";
+		const char* fog = k & CHUNK_LIQUID_FOG ? "#define LIQUID_FOG\n"
+			: k & CHUNK_FOG			? "#define FOG\n"
+									: "";
 		const char* cutout = k & CHUNK_CUTOUT ? "#define CUTOUT\n" : "";
 		snprintf(vertex, sizeof(vertex), "%s%s", fog, vita_chunk_vertex_shader);
 		snprintf(fragment, sizeof(fragment), "%s%s%s", fog, cutout,
@@ -305,6 +311,7 @@ static void chunk_programs_create(void) {
 		p->sky_subtract = glGetUniformLocation(p->program, "sky_subtract");
 		p->light_floor = glGetUniformLocation(p->program, "light_floor");
 		p->fog = glGetUniformLocation(p->program, "fog");
+		p->fog_density = glGetUniformLocation(p->program, "fog_density");
 		p->fog_color = glGetUniformLocation(p->program, "fog_color");
 		p->alpha_ref = glGetUniformLocation(p->program, "alpha_ref");
 		glUseProgram(p->program);
@@ -666,7 +673,10 @@ static bool chunk_program_use(void) {
 	   || chunk_state.tint || chunk_state.modulate)
 		return false;
 	const bool cutout = chunk_state.alpha && !chunk_state.no_holes;
-	struct chunk_program* p = chunk_programs + (chunk_state.fog ? CHUNK_FOG : 0)
+	struct chunk_program* p = chunk_programs
+		+ (!chunk_state.fog ? 0
+			   : chunk_state.fog_density > 0.0F ? CHUNK_LIQUID_FOG
+												: CHUNK_FOG)
 		+ (cutout ? CHUNK_CUTOUT : 0);
 	if(!p->program)
 		return false;
@@ -681,6 +691,8 @@ static bool chunk_program_use(void) {
 		glUniformMatrix4fv(p->proj, 1, GL_FALSE, (float*)chunk_state.proj);
 		glUniform1f(p->sky_subtract, chunk_state.sky_subtract);
 		glUniform1f(p->light_floor, chunk_state.light_floor);
+		if(chunk_state.fog)
+			glUniform1f(p->fog_density, chunk_state.fog_density);
 		if(chunk_state.fog)
 			glUniform3f(p->fog_color, chunk_state.fog_color[0],
 						chunk_state.fog_color[1], chunk_state.fog_color[2]);
@@ -766,8 +778,26 @@ void gfx_fog_color(uint8_t r, uint8_t g, uint8_t b) {
 #endif
 }
 
+static float s_fog_density;
+
+bool gfx_fog_liquid(float density) {
+	if(density == s_fog_density)
+		return true;
+	s_fog_density = density;
+	glUniform1f(uniform.fog_density, density);
+#ifdef PLATFORM_VITA
+	chunk_state.fog_density = density;
+	chunk_state.version++;
+#endif
+	return true;
+}
+
 void gfx_fog_pos(float dx, float dz, float distance) {
 	assert(distance > 0);
+
+	/* Near chunks have no fog in the air, but in a liquid everything does. */
+	if(s_fog_density > 0.0F)
+		gfx_fog(true);
 
 	transform.fog_x = dx;
 	transform.fog_z = dz;

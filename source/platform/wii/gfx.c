@@ -1167,6 +1167,11 @@ void gfx_fog_color(uint8_t r, uint8_t g, uint8_t b) {
 	GX_SetTevColor(GX_TEVREG0, (GXColor) {r, g, b, 255});
 }
 
+bool gfx_fog_liquid(float density) {
+	(void)density;
+	return false; /* the fog texture has the linear ramp only */
+}
+
 void gfx_fog_pos(float dx, float dz, float distance) {
 	assert(distance > 0);
 

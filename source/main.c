@@ -12796,6 +12796,30 @@ resume_main_loop:
 											 vtop, vbottom, vatmos);
 					gfx_fog_color(vatmos[0], vatmos[1], vatmos[2]);
 				}
+				/* Beta EntityRenderer.updateFogColor and setupFog: in water
+				 * the fog is dark blue and hides all but the nearest 20
+				 * blocks, in lava it is red and nearly solid. */
+				bool in_liquid = false;
+				gfx_fog_liquid(0.0F);
+				if(render_view) {
+					struct block_data eye = world_get_block(
+						vscope.terrain, floorf(render_camera->x),
+						floorf(render_camera->y + 0.1F),
+						floorf(render_camera->z));
+					bool lava = eye.type == BLOCK_LAVA_FLOW
+						|| eye.type == BLOCK_LAVA_STILL;
+					if(owner->in_water || lava)
+						in_liquid = gfx_fog_liquid(lava ? 2.0F : 0.1F);
+					if(in_liquid) {
+						vatmos[0] = lava ? 153.0F : 5.0F;
+						vatmos[1] = lava ? 25.0F : 5.0F;
+						vatmos[2] = lava ? 0.0F : 51.0F;
+						gfx_fog_color(vatmos[0], vatmos[1], vatmos[2]);
+					} else if(!clin_world_payloads_enabled()) {
+						gfx_fog_color(atmosphere_color[0], atmosphere_color[1],
+									  atmosphere_color[2]);
+					}
+				}
 				float vprev_rain = !venv.sky ? 0.0F
 					: (vscope.slot == 0) ? gstate.weather_prev_rain_strength
 					: ((vscope.slot < 2 && weather_prev_rain_init[vscope.slot])
@@ -12806,7 +12830,7 @@ resume_main_loop:
 				gfx_set_viewport(0, view_y, gfx_width(), view_height);
 				// Top-origin; the PC backend handles the GL bottom-origin flip.
 				gfx_scissor(true, 0, view_y, gfx_width(), view_height);
-				if(render_view && clin_world_payloads_enabled()) {
+				if(render_view && (in_liquid || clin_world_payloads_enabled())) {
 					/* GX copy-clear is frame-wide. Paint this view's open air before
 					 * geometry, inside its scissor, so two dimensions can coexist. */
 					gfx_mode_gui_viewport(gfx_width(), view_height);
@@ -12887,7 +12911,7 @@ resume_main_loop:
 				/* A retained transfer pane has no gameplay screen while its
 				 * body is being rebound; its loading UI is drawn below. */
 				if(owner->current_screen && owner->current_screen->render3D && render_view) {
-					gfx_fog(false);
+					gfx_fog(in_liquid);
 					watchdog_draw_breadcrumb(WDB_SCREEN3D, 0, 0);
 					if(view_count == 1)
 						owner->current_screen->render3D(owner->current_screen,render_camera->view);
@@ -12896,7 +12920,7 @@ resume_main_loop:
 				}
 
 				if(render_view) {
-					gfx_fog(false);
+					gfx_fog(in_liquid);
 					watchdog_draw_breadcrumb(WDB_PARTICLES, 0, 0);
 					particle_render(
 						render_camera->view,
@@ -12984,6 +13008,7 @@ resume_main_loop:
 					}
 				}
 
+				gfx_fog_liquid(0.0F);
 				watchdog_draw_breadcrumb(WDB_GUI, 0, 0);
 				gfx_mode_gui_viewport(gfx_width(), view_height);
 				if(owner->local_player
@@ -13013,11 +13038,23 @@ resume_main_loop:
 						light.sky_light, light.torch_light, sky_subtract,
 						world_dimension_light(vscope.terrain));
 					gfx_bind_texture(&texture_water);
-					gutil_texquad_col(0,0,-render_camera->rx/GLM_PI*256,
-										render_camera->ry/GLM_PI*256,512,
-										512 * (float)view_height / (float)gfx_width(),
-										gfx_width(), view_height, tint.r, tint.g,
-										tint.b, tint.a);
+					/* Beta ItemRenderer.renderWarpedTextureOverlay: the texture
+					 * four times across and four times down, mirrored, moving by
+					 * 1/64 of it per degree. In floats: the 16 bit coordinates
+					 * of the menu quads wrapped around where this one goes below
+					 * zero, and repeated it over 200 times. */
+					const float u = fmodf(glm_deg(render_camera->rx) / 64.0F, 1.0F);
+					const float v
+						= fmodf((glm_deg(render_camera->ry) - 90.0F) / 64.0F, 1.0F);
+					const float right = gfx_width(), bottom = view_height;
+					gfx_draw_quads_flt(
+						4,
+						(float[]) {0, 0, -2, right, 0, -2, right, bottom, -2, 0,
+								   bottom, -2},
+						(uint8_t[]) {tint.r, tint.g, tint.b, tint.a, tint.r, tint.g,
+									 tint.b, tint.a, tint.r, tint.g, tint.b, tint.a,
+									 tint.r, tint.g, tint.b, tint.a},
+						(float[]) {4 + u, v, u, v, u, 4 + v, 4 + u, 4 + v});
 				}
 
 				/* PARITY-HANDSON: Beta's worn-pumpkin blur [GuiIngame.java:39-42,

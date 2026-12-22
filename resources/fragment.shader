@@ -31,6 +31,8 @@ uniform float tint_amount;
 // fleece-coloured (multiply) and hurt-flashed (lerp) independently.
 uniform vec3 tint_modulate;
 
+uniform float fog_density;
+
 varying vec3 v_pos;
 varying vec4 v_color;
 varying vec4 v_untinted;
@@ -55,7 +57,10 @@ void main() {
 	// 8-block hard window at the edge => abrupt horizon. fog_distance == the far edge (R).
 	// LOCKSTEP: the Wii fog texture (platform/texture.c gen_texture_fog) mirrors this exact
 	// 0.25R..R remap -- edit both together or PC/Wii fog silently drifts.
-	if(enable_fog)
+	// In water and lava Beta switches to GL_EXP fog: 1 - exp(-density * distance).
+	if(enable_fog && fog_density > 0.0)
+		v_fog = 1.0 - exp(-length(v_pos));
+	else if(enable_fog)
 		v_fog = clamp((length(fog_delta + v_pos.xz) - fog_distance * 0.25) / (fog_distance * 0.75), 0.0, 1.0);
 
 	vec4 lit = v_color;
