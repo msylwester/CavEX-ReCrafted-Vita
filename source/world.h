@@ -235,6 +235,10 @@ struct world {
 	uint32_t build_frame;
 	/* Leaf style of the installed meshes, see world_update_lod_views. */
 	bool leaves_fancy;
+	/* What the last level-of-detail scan was made for; lod_scan_due asks for a
+	 * new one (chunks were added). See world_update_lod_views. */
+	bool lod_scan_due;
+	int lod_scan_key[7];
 	// H-2: live count of resident chunks currently marked mesh_urgent
 	// (chunk_mark_urgent increments; world_build_chunks decrements when a
 	// chunk settles and its mesh_urgent clears). world_build_chunks gates its

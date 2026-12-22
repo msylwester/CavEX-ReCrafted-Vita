@@ -615,6 +615,7 @@ void world_create(struct world* w) {
 	w->anim_timer = time_get();
 	w->dimension = WORLD_DIM_OVERWORLD;
 	w->leaves_fancy = block_leaves_fancy();
+	w->lod_scan_due = true;
 	w->bfs_epoch = 0; // first world_bfs bumps it to 1
 	// A fresh world holds no list entries, so this is the one point at which the walk
 	// bound may safely start over (see world_ilist_walk_cap).
@@ -1083,6 +1084,7 @@ void world_set_block(struct world* w, w_coord_t x, w_coord_t y, w_coord_t z,
 
 		assert(s->column[cy] == NULL);
 		s->column[cy] = c;
+		w->lod_scan_due = true;
 	}
 
 	/* LIGHT-CLIENT-LOSSLESS: at a cell touching a non-resident column the
@@ -1320,6 +1322,7 @@ bool world_build_far_section(struct world* w, w_coord_t x, w_coord_t z,
 	s->is_far_lod = true; // synthetic LOD: the client relight must not flood into it
 	for(int cy = cy_lo; cy <= cy_hi; cy++)
 		s->column[cy] = replacement[cy];
+	w->lod_scan_due = true;
 	w->world_chunk_cache = replacement[cy_hi];
 
 	if(storage == WORLD_FAR_STORAGE_SKIN) {
@@ -1542,6 +1545,7 @@ static bool world_build_full_section_impl(struct world* w, w_coord_t x, w_coord_
 		s->is_far_lod = false; // real full-res section (incl. the far->full promotion)
 		for(int cy = 0; cy < n_cy; cy++)
 			s->column[cy] = replacement[cy];
+		w->lod_scan_due = true;
 		w->world_chunk_cache = replacement[n_cy - 1];
 	}
 
@@ -3158,6 +3162,18 @@ void world_update_lod_views(struct world* w, struct camera* const* cameras, size
 	const bool restyle = w->leaves_fancy != fancy;
 	w->leaves_fancy = fancy;
 
+#ifdef PLATFORM_VITA
+	/* The scan below gives the same answer until a camera enters another chunk,
+	 * a setting changes or chunks are added, and it reads every loaded chunk
+	 * (over 2000 at 8 chunks), so skip it in between. */
+	const int key[7] = {(int)count, cam_cx[0], cam_cz[0], cam_cx[count - 1],
+						cam_cz[count - 1], s_lod_near_radius, s_split_render_reach};
+	if(!w->lod_scan_due && !restyle && !memcmp(key, w->lod_scan_key, sizeof(key)))
+		return;
+	memcpy(w->lod_scan_key, key, sizeof(key));
+	w->lod_scan_due = false;
+#endif
+
 	dict_wsection_it_t it;
 	dict_wsection_it(it, w->sections);
 
@@ -3459,6 +3475,17 @@ size_t world_build_chunks(struct world* w, size_t tokens, bool allow_far) {
 #endif
 	w->build_frame++;
 
+#ifdef PLATFORM_VITA
+	/* Offer no more than the mesher can take. Past that every send is refused,
+	 * but the passes below would still try each waiting chunk, every frame. */
+	const int mesher_free = CHUNK_MESHER_ENQUEUE_CAP - chunk_mesher_pending();
+	const size_t usable = mesher_free > 0 ? (size_t)mesher_free : 0;
+	const size_t refused = tokens > usable ? tokens - usable : 0;
+	tokens -= refused;
+#else
+	const size_t refused = 0;
+#endif
+
 	const size_t cap = world_ilist_walk_cap(w);
 	size_t steps = 0;
 
@@ -3623,7 +3650,7 @@ mp_fill_done:
 	if(mp_fill_begin)
 		hw_mp_fill_frame(mp_fill_offered, tokens, hw_mp_fill_stamp() - mp_fill_begin);
 #endif
-	return tokens;
+	return tokens + refused;
 }
 
 void world_render_completed(struct world* w, bool new_render) {

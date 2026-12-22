@@ -89,3 +89,9 @@ Every ten seconds the log has a line like this:
 frame, without the wait for the screen. When it is well under 16 ms and frames
 are still late, the GPU is the limit: lower the render distance or use fast
 graphics.
+
+Three things that only help the Wii's single core are off on the Vita: the main
+thread's pacing sleeps (`experimental.g9_main_pacing_int`, default 0 here), the
+holder records around each lock, and offering more chunks than the mesher can
+take. Setting that key to 1 brings back the sleeps and the lock records, to
+compare.

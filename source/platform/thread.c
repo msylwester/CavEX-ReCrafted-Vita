@@ -1308,6 +1308,16 @@ bool thread_stripe_breadcrumb_get(struct thread_stripe_breadcrumb* out) {
 	return out->wait_us >= THREAD_STRIPE_WAIT_THRESHOLD_US;
 }
 
+#ifdef PLATFORM_VITA
+/* The bookkeeping around a lock (holder, stripe breadcrumbs, hold counts) serves
+ * the Wii's watchdog, pacing and priority lease. It costs several times the lock
+ * itself, and one block read takes one lock. The switches are set at startup,
+ * before other threads exist, so a lock and its unlock always agree. */
+static bool plain_locks(void) {
+	return !s_main_pacing.enabled && !s_lease.enabled && !g9_probe_enabled();
+}
+#endif
+
 static bool stripe_mutex_trylock(struct thread_mutex* mutex) {
 #ifdef PLATFORM_WII
 	bool locked = LWP_MutexTryLock(mutex->native) == 0;
@@ -1327,6 +1337,12 @@ static void thread_mutex_unlock_native(struct thread_mutex* mutex);
 
 void thread_stripe_lock(struct thread_mutex* mutex) {
 	assert(mutex && mutex->initialized);
+#ifdef PLATFORM_VITA
+	if(plain_locks()) {
+		pthread_mutex_lock(&mutex->native);
+		return;
+	}
+#endif
 	unsigned i = stripe_index(mutex);
 	if(i >= 8) { thread_mutex_lock(mutex); return; }
 	uint32_t id = stripe_thread_id();
@@ -1356,6 +1372,12 @@ void thread_stripe_lock(struct thread_mutex* mutex) {
 }
 
 void thread_stripe_unlock(struct thread_mutex* mutex) {
+#ifdef PLATFORM_VITA
+	if(plain_locks()) {
+		pthread_mutex_unlock(&mutex->native);
+		return;
+	}
+#endif
 	unsigned i = stripe_index(mutex);
 	if(i < 8) {
 		uint32_t id = stripe_thread_id();
@@ -1788,6 +1810,12 @@ void thread_mutex_lock(struct thread_mutex* m) {
 	assert(m && m->initialized);
 	if(!m || !m->initialized)
 		return;
+#ifdef PLATFORM_VITA
+	if(plain_locks()) {
+		pthread_mutex_lock(&m->native);
+		return;
+	}
+#endif
 	/* #77: uncontended fast path -- native trylock succeeds immediately with
 	 * ZERO time_get() syscalls and zero contention telemetry overhead. */
 	if(stripe_mutex_trylock(m))
@@ -2553,6 +2581,13 @@ void thread_cond_broadcast(struct thread_cond* c) {
 
 #line 2087
 void thread_mutex_unlock(struct thread_mutex* m) {
+#ifdef PLATFORM_VITA
+	if(plain_locks()) {
+		if(m && m->initialized)
+			pthread_mutex_unlock(&m->native);
+		return;
+	}
+#endif
 	thread_mutex_unlock_native(m);
 	main_hold(false);
 	g9_lease_dependency_done_impl(); /* lease hold only; see thread_mutex_lock */

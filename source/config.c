@@ -76,7 +76,15 @@ struct config_g9_pacing config_read_g9_pacing(struct config* c) {
 		"experimental.g9_main_slice_1ms_int", JSONNumber)
 		&& json_object_dotget_number(object, "experimental.g9_main_slice_1ms_int") == 0;
 	const int slice_us = slice_2000 ? 2000 : 1000;
-	if(!json_object_dothas_value(object, key)) return (struct config_g9_pacing){1, slice_us, 1, 8};
+#ifdef PLATFORM_VITA
+	/* Pacing makes MAIN sleep so the server tick can run on the Wii's one core.
+	 * On the Vita the tick has its own core, so the sleeps only lose time. */
+	const int preset_absent = 0;
+#else
+	const int preset_absent = 1;
+#endif
+	if(!json_object_dothas_value(object, key))
+		return (struct config_g9_pacing){preset_absent, slice_us, 1, 8};
 	const double value = json_object_dothas_value_of_type(object, key, JSONNumber)
 		? json_object_dotget_number(object, key) : 0;
 	const int preset = value == 1 ? 1 : value == 2 ? 2 : 0;
