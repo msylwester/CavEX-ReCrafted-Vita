@@ -28,6 +28,9 @@
 // build). CLOCK_MONOTONIC is POSIX-standard and equivalent for a frame/tick
 // timer — the NTP slewing is irrelevant over per-frame intervals — so fall
 // back to it where the raw variant is unavailable.
+#ifdef PLATFORM_VITA /* declared by its libc, but clock_gettime rejects it */
+#undef CLOCK_MONOTONIC_RAW
+#endif
 #ifndef CLOCK_MONOTONIC_RAW
 #define CLOCK_MONOTONIC_RAW CLOCK_MONOTONIC
 #endif

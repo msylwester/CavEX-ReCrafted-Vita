@@ -201,18 +201,16 @@ bool vita_boot(const char* build_id) {
 	if(chdir(DATA_DIR) != 0)
 		return fail("Cannot open " DATA_DIR ".");
 
-	/* New logs on every start. Line-buffered, so a crash keeps what was printed. */
-	if(freopen("cavex.log", "w", stdout))
-		setvbuf(stdout, NULL, _IOLBF, 1024);
-	if(freopen("cavex-errors.log", "w", stderr))
-		setvbuf(stderr, NULL, _IOLBF, 1024);
+	/* A new log on every start; libc_wrap.c writes stdout and stderr to it. */
+	vita_log_open(DATA_DIR "/cavex.log");
 	printf("[vita] build %s, clocks: cpu %d bus %d gpu %d\n", build_id,
 		   scePowerGetArmClockFrequency(), scePowerGetBusClockFrequency(),
 		   scePowerGetGpuClockFrequency());
 	network_init();
 
 	psvDebugScreenPrintf("Starting...\n");
-	psvDebugScreenFinish(); /* vitaGL takes over the display */
+	/* Not psvDebugScreenFinish: the text stays up until vitaGL shows its first
+	 * frame, and Vita3K crashes when a buffer is freed while it is displayed. */
 	return true;
 }
 

@@ -53,11 +53,21 @@ target_include_directories(cavex PRIVATE
 target_compile_definitions(cavex PRIVATE
 	PLATFORM_PC PLATFORM_VITA CGLM_ALL_UNALIGNED _GNU_SOURCE NDEBUG
 	"CW_APP_RELEASE_SEQ=${APP_RELEASE_SEQ}ULL"
-	"CW_BUILD_ID=\"${GIT_STAMP}_${BUILD_DATE}\""
 	"CW_APP_VERSION=\"${APP_VERSION}\"")
+# Only these files print the build ID, so a new commit rebuilds only them.
+set_source_files_properties("${ROOT}/source/main.c"
+	"${ROOT}/source/platform/pack_cache.c"
+	"${ROOT}/source/game/gui/screen_ingame.c"
+	"${ROOT}/source/game/gui/screen_title.c"
+	PROPERTIES COMPILE_DEFINITIONS "CW_BUILD_ID=\"${GIT_STAMP}_${BUILD_DATE}\"")
 # -ffp-contract=off: same worldgen floating point as the other builds.
 target_compile_options(cavex PRIVATE -O2 -g -ffp-contract=off -Wall -Wextra
 	-Wno-unused-parameter)
+# libc_wrap.c: C99 formats, the log file and opendir errors.
+foreach(name printf vprintf fprintf vfprintf snprintf vsnprintf puts putchar
+		fputs fputc fwrite opendir)
+	target_link_options(cavex PRIVATE "-Wl,--wrap=${name}")
+endforeach()
 target_link_libraries(cavex vitaGL vitashark SceShaccCgExt taihen_stub
 	SceShaccCg_stub mathneon SceGxm_stub SceDisplay_stub SceCtrl_stub
 	SceTouch_stub SceAudio_stub SceCommonDialog_stub SceAppMgr_stub

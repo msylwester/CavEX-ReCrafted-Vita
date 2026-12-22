@@ -26,6 +26,13 @@
 
 #include "../../game/game_state.h"
 
+#ifdef PLATFORM_VITA
+/* vitaGL reads tightly packed rows and answers this call with a GL error. */
+#define unpack_alignment(bytes) ((void)0)
+#else
+#define unpack_alignment(bytes) glPixelStorei(GL_UNPACK_ALIGNMENT, (bytes))
+#endif
+
 void tex_init_pre() { }
 void tex_init_post() { }
 
@@ -81,10 +88,10 @@ bool tex_gfx_load(struct tex_gfx* tex, void* img, size_t width, size_t height,
 	glBindTexture(GL_TEXTURE_2D, new_id);
 	if(type == TEX_FMT_I8_PLANE) {
 		/* one byte per pixel in, luminance out (the shader reads .r) */
-		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+		unpack_alignment(1);
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, width, height, 0,
 					 GL_LUMINANCE, GL_UNSIGNED_BYTE, img);
-		glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+		unpack_alignment(4);
 	} else
 		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA,
 					 GL_UNSIGNED_BYTE, img);
@@ -242,7 +249,7 @@ void tex_gfx_subimage(struct tex_gfx* tex, int x, int y, int w, int h,
 	   || (size_t)(y + h) > tex->height)
 		return; // never write outside the atlas
 	glBindTexture(GL_TEXTURE_2D, tex->id);
-	glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+	unpack_alignment(4);
 	glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
 	glBindTexture(GL_TEXTURE_2D, 0);
 	// keep the CPU mirror (tex->data) consistent for any tex_gfx_lookup

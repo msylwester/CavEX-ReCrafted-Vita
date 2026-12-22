@@ -65,7 +65,7 @@ uint64_t tps_wall_now_ns(void) {
 	 * Measured in WSL2: CLOCK_MONOTONIC ran 4.4% slower than _RAW (NTP slew),
 	 * so the 25 ms column_view recovery deadline read as ~24 ms and
 	 * test_column_dedup_pressure's lower bound failed ~70% of runs. */
-#ifdef CLOCK_MONOTONIC_RAW
+#if defined(CLOCK_MONOTONIC_RAW) && !defined(PLATFORM_VITA)
 	const clockid_t id = CLOCK_MONOTONIC_RAW;
 #else
 	const clockid_t id = CLOCK_MONOTONIC;

@@ -4,7 +4,9 @@ The Vita build uses the PC code paths with a small platform layer in
 `source/platform/vita/`. OpenGL calls go to
 [vitaGL](https://github.com/Rinnegatamante/vitaGL).
 
-**Status:** it builds and packages. It has not been confirmed on a console yet.
+**Status:** in the Vita3K emulator, with drawing switched off, it starts,
+creates a world, walks around in it and saves. Its graphics and speed have not
+been confirmed, and neither has a run on a console.
 
 ## Install
 1. Use a Vita or PS TV that runs homebrew, with unsafe homebrew enabled in
@@ -16,8 +18,8 @@ The Vita build uses the PC code paths with a small platform layer in
    `ux0:data/cavex-recrafted/`. Worlds, settings and logs live there too, and
    removing the app does not remove them.
 
-If something goes wrong, `cavex.log` and `cavex-errors.log` in that folder
-describe the last start. After a crash, the newest `psp2core-*` file in
+If something goes wrong, `cavex.log` in that folder describes the last start.
+After a crash, the newest `psp2core-*` file in
 `ux0:data/` helps as well.
 
 ## Controls
@@ -50,6 +52,12 @@ cmake --build build-vita -j
 ```
 
 The result is `build-vita/CavEX-ReCrafted.vpk`.
+
+## Test in Vita3K
+[Vita3K](https://vita3k.org) runs the VPK. It also needs `libshacccg.suprx`,
+in `ur0/data/` of its emulated file system. The game's data folder is
+`ux0/data/cavex-recrafted/` there. Speed in the emulator says nothing about the
+console.
 
 ## How it differs from the PC build
 - **Cores:** the main and rendering thread runs on core 0, the world tick on

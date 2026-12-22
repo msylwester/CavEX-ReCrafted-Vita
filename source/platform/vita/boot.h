@@ -9,6 +9,9 @@
  * False (after an on-screen message) when the game cannot start. */
 bool vita_boot(const char* build_id);
 
+/* Start the log file that receives stdout and stderr (libc_wrap.c). */
+bool vita_log_open(const char* path);
+
 /* Run on a new thread by thread.c: choose its core and scheduler priority
  * from the engine's libogc-style priority (0..127, higher runs first). */
 void vita_thread_configure(unsigned char priority);

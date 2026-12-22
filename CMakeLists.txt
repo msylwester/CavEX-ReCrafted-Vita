@@ -606,6 +606,7 @@ set(CAVEX_NON_PC_SOURCES
 	source/platform/wii/watchdog.c
 	# Vita build only (vita/CMakeLists.txt)
 	source/platform/vita/boot.c
+	source/platform/vita/libc_wrap.c
 	source/platform/vita/window.c)
 
 # ---- Shared PRODUCTION engine objects ----

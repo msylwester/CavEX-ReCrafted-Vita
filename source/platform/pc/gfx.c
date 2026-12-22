@@ -433,7 +433,9 @@ bool gfx_capture_frame_rows(gfx_capture_rows_fn sink, void* user) {
 	uint8_t* row = ok ? malloc(w * 4) : NULL;
 	if(!band || !row) ok = false;
 	if(ok) {
+#ifndef PLATFORM_VITA /* always packed there, and the call is a GL error */
 		glPixelStorei(GL_PACK_ALIGNMENT, 1);
+#endif
 		for(size_t y0 = 0; ok && y0 < h; y0 += BAND_ROWS) {
 			size_t rows = h - y0 < BAND_ROWS ? h - y0 : BAND_ROWS;
 			/* GL is bottom-origin: this band's lowest row is h - y0 - rows. */
@@ -710,7 +712,9 @@ void gfx_clear_depth(void) {
 	GLboolean prev_depth_mask = GL_TRUE;
 	glGetBooleanv(GL_DEPTH_WRITEMASK, &prev_depth_mask);
 	GLdouble prev_clear_depth = 1.0;
+#ifndef PLATFORM_VITA /* not a double query in vitaGL; only this function sets it */
 	glGetDoublev(GL_DEPTH_CLEAR_VALUE, &prev_clear_depth);
+#endif
 	GLboolean prev_scissor_en = glIsEnabled(GL_SCISSOR_TEST);
 	GLint prev_scissor[4] = {0, 0, 0, 0};
 	if(prev_scissor_en)
