@@ -56,6 +56,7 @@ struct lighting_remote_relight;
 // Per-frame client relight pop budget. world_update_lighting runs on the render
 // thread, so this must remain a hard cap on production driver work per frame.
 #define LIGHTING_CLIENT_POPS_PER_FRAME 4096u
+#define LIGHTING_CLIENT_US_PER_FRAME 2000 /* Vita, while playing */
 
 void world_local_revision(struct world* w, int32_t x, int32_t z,
 	struct column_revision revision, uint32_t previous_content, bool install);

@@ -2366,8 +2366,18 @@ void world_update_lighting(struct world* w) {
 	// Spend this frame's pop budget: resume an in-flight flood first, then start as many
 	// fresh deferred relights as fit. A single huge flood spans frames (paced, no
 	// freeze); a burst of small relights drains many per frame (no backlog).
+#ifdef PLATFORM_VITA
+	const ptime_t light_start = time_get();
+#endif
 	while(budget > 0) {
 		if(thread_g9_lease_defer()) break;
+#ifdef PLATFORM_VITA
+		/* The whole budget is longer than a frame there. The rest waits for the
+		 * next one, in the same order. */
+		if(work > 0 && gstate.world_loaded
+		   && time_diff_us(light_start, time_get()) >= LIGHTING_CLIENT_US_PER_FRAME)
+			break;
+#endif
 		if(w->light_spill_active) {
 			/* LIGHT-CLIENT-LOSSLESS (fix-r2): a parked frontier moves into
 			 * column repairs a budgeted slice at a time, every entry charged,
@@ -2467,6 +2477,10 @@ void world_update_lighting(struct world* w) {
 		 * The resume call has returned all column locks before sleeping. */
 		size_t slice = (thread_main_pacing_enabled() || thread_g9_lease_active())
 			&& budget > 256 ? 256 : budget;
+#ifdef PLATFORM_VITA
+		if(slice > 128)
+			slice = 128;
+#endif
 		g9_client_light_mark(w, 4, true, 0);
 		struct world_light_pop pop = {.w = w, .seam = true};
 		size_t did = lighting_flood_resume_light(&w->lighting_flood_queue, nether, slice,
