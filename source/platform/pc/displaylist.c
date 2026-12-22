@@ -816,14 +816,14 @@ void displaylist_frame_counters_get(uint32_t* dlcalls, uint32_t* tris) {
 
 /* vitaGL draws at most 0xC000 indices (32768 quad vertices) per call and drops
  * a larger draw, so a dense chunk list goes out in pieces there. */
-static void dl_draw_quads(size_t vertices) {
+static void dl_draw_quads(size_t first, size_t vertices) {
 #ifdef PLATFORM_VITA
 	const size_t limit = 32768;
-	for(size_t first = 0; first < vertices; first += limit)
-		glDrawArrays(GL_QUADS, (GLint)first,
-			(GLsizei)(vertices - first < limit ? vertices - first : limit));
+	for(size_t done = 0; done < vertices; done += limit)
+		glDrawArrays(GL_QUADS, (GLint)(first + done),
+			(GLsizei)(vertices - done < limit ? vertices - done : limit));
 #else
-	glDrawArrays(GL_QUADS, 0, (GLsizei)vertices);
+	glDrawArrays(GL_QUADS, (GLint)first, (GLsizei)vertices);
 #endif
 }
 
@@ -905,7 +905,7 @@ void displaylist_render(struct displaylist* l) {
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
 
 	dl_submit(l);
-	dl_draw_quads(l->index);
+	dl_draw_quads(0, l->index);
 	g_frame_dlcalls++;
 	g_frame_tris += (uint32_t)(l->index / 4) * 2; // GL_QUADS: 2 tris/quad
 
@@ -917,7 +917,7 @@ void displaylist_render_immediate(struct displaylist* l, uint16_t vtxcnt) {
 	// Same layout rule as displaylist_render, so a tinted list (the piston's
 	// moved grass/leaves block) is walked at its own stride.
 	dl_attributes(l->data, l->tinted);
-	dl_draw_quads(vtxcnt);
+	dl_draw_quads(0, vtxcnt);
 	dl_attributes_off();
 }
 
@@ -998,9 +998,12 @@ void displaylist_batch_render(const struct displaylist* member, size_t first,
 							  size_t count) {
 	assert(member && member->batch);
 	glBindBuffer(GL_ARRAY_BUFFER, member->batch->vbo);
-	dl_attributes((const uint8_t*)(uintptr_t)(first * DL_STRIDE(true)), true);
+	/* The range goes to the draw call, not into the attribute offsets: the Vita
+	 * keeps those in 16 bits, so past 4096 vertices they wrapped around and drew
+	 * another part of the chunk. */
+	dl_attributes(NULL, true);
 	glBindBuffer(GL_ARRAY_BUFFER, 0);
-	dl_draw_quads(count);
+	dl_draw_quads(first, count);
 	g_frame_dlcalls++;
 	g_frame_tris += (uint32_t)(count / 4) * 2;
 	dl_attributes_off();

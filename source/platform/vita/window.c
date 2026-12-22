@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later */
 /* Display and controls for the Vita, behind the GLFW calls the PC backend
  * makes (compat/GLFW/glfw3.h). All of it runs on the main thread. */
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
@@ -21,11 +22,17 @@
  * of what the newlib heap (boot.c) does not reserve. */
 #define VITA_GL_RAM_THRESHOLD (32 * 1024 * 1024)
 #define STICK_CENTER 128
-#define STICK_DEADZONE 0.2F
 #define STICK_DIGITAL 0.45F
-/* Virtual mouse units per second at full deflection: input.c scales mouse
- * motion by 0.001, which gives the 1.0 per second the pad paths use. */
-#define LOOK_UNITS_PER_SECOND 1000.0F
+/* Camera stick. Speeds are virtual mouse units per second: input.c scales them by
+ * 0.001 and camera.c by 2, so 1000 turns 2 radians (115 degrees) per second. */
+#define LOOK_DEADZONE 0.15F /* of the stick's distance from the centre */
+#define LOOK_SATURATION 0.95F /* worn sticks do not reach the rim */
+#define LOOK_CURVE 1.6F /* above 1: fine aim near the centre */
+#define LOOK_YAW_SPEED 1300.0F
+#define LOOK_PITCH_SPEED 950.0F
+#define LOOK_TURN_BOOST 0.6F /* extra yaw speed while the stick stays at the rim */
+#define LOOK_TURN_BOOST_SECONDS 0.5F
+#define LOOK_EASE_SECONDS 0.03F /* time constant of speed changes */
 
 struct GLFWwindow {
 	int width, height;
@@ -151,13 +158,33 @@ static float stick_axis(uint8_t raw) {
 	return v < -1.0F ? -1.0F : (v > 1.0F ? 1.0F : v);
 }
 
-/* Remove the deadzone and rescale, so motion starts from zero at its edge. */
-static float stick_look(float v) {
-	float a = v < 0.0F ? -v : v;
-	if(a <= STICK_DEADZONE)
-		return 0.0F;
-	a = (a - STICK_DEADZONE) / (1.0F - STICK_DEADZONE);
-	return v < 0.0F ? -a : a;
+/* Camera motion for one poll. The dead zone and the curve work on the stick's
+ * distance from the centre, so a slow diagonal move keeps its direction. The
+ * speed eases in and out, which also softens keys mapped to the stick. */
+static void stick_look(float x, float y, float dt) {
+	static float speed_x, speed_y, rim_seconds;
+	float distance = sqrtf(x * x + y * y);
+	float target_x = 0.0F, target_y = 0.0F;
+	if(distance > LOOK_DEADZONE) {
+		float amount = (distance - LOOK_DEADZONE)
+			/ (LOOK_SATURATION - LOOK_DEADZONE);
+		if(amount > 1.0F)
+			amount = 1.0F;
+		rim_seconds = amount >= 1.0F ? fminf(rim_seconds + dt, LOOK_TURN_BOOST_SECONDS)
+									 : 0.0F;
+		float boost = 1.0F
+			+ LOOK_TURN_BOOST * rim_seconds / LOOK_TURN_BOOST_SECONDS;
+		float scale = powf(amount, LOOK_CURVE) / distance;
+		target_x = x * scale * LOOK_YAW_SPEED * boost;
+		target_y = y * scale * LOOK_PITCH_SPEED;
+	} else {
+		rim_seconds = 0.0F;
+	}
+	float ease = 1.0F - expf(-dt / LOOK_EASE_SECONDS);
+	speed_x += (target_x - speed_x) * ease;
+	speed_y += (target_y - speed_y) * ease;
+	s_look_x += speed_x * dt;
+	s_look_y += speed_y * dt;
 }
 
 void glfwPollEvents(void) {
@@ -176,8 +203,7 @@ void glfwPollEvents(void) {
 		pad.lx = pad.ly = pad.rx = pad.ry = STICK_CENTER;
 	}
 	s_pad = pad;
-	s_look_x += stick_look(stick_axis(pad.rx)) * LOOK_UNITS_PER_SECOND * dt;
-	s_look_y += stick_look(stick_axis(pad.ry)) * LOOK_UNITS_PER_SECOND * dt;
+	stick_look(stick_axis(pad.rx), stick_axis(pad.ry), dt);
 
 	SceTouchData touch;
 	memset(&touch, 0, sizeof(touch));
