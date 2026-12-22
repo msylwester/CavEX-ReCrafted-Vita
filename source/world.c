@@ -1522,6 +1522,16 @@ static bool world_build_full_section_impl(struct world* w, w_coord_t x, w_coord_
 	bool refresh = !gstate.remote_session && !s->is_far_lod;
 	for(int cy = 0; cy < n_cy; cy++)
 		refresh = refresh && s->column[cy];
+	/* The server sends a whole column again after any change of light in it, many
+	 * times a second near flowing liquids. Only what differs needs a new mesh.
+	 * All eight chunks of a column share one view. */
+	struct column_view_changes changes;
+	bool one_view = refresh;
+	for(int cy = 1; cy < n_cy; cy++)
+		one_view = one_view && s->column[cy]->view == s->column[0]->view;
+	if(!one_view || !column_view_compare(s->column[0]->view,
+										replacement[0]->view, &changes))
+		memset(&changes, 0xFF, sizeof(changes));
 	if(refresh) {
 		for(int cy = 0; cy < n_cy; cy++) {
 			struct chunk* c = s->column[cy];
@@ -1577,6 +1587,8 @@ static bool world_build_full_section_impl(struct world* w, w_coord_t x, w_coord_
 	}
 #endif
 	for(int cy = 0; cy < n_cy; cy++) {
+		if(!(changes.changed & (1u << cy)))
+			continue;
 		chunk_mark_dirty(s->column[cy]);
 		SETTLE(world_settle_observe, SET_DIRTY_INSTALL, s->column[cy], NULL, 0,
 			   0, 0, 0);
@@ -1588,6 +1600,8 @@ static bool world_build_full_section_impl(struct world* w, w_coord_t x, w_coord_
 	static const int nb[4][2] = {{-1, 0}, {1, 0}, {0, -1}, {0, 1}};
 	for(int n = 0; n < 4; n++)
 		for(int cy = 0; cy < n_cy; cy++) {
+			if(!(changes.side[n] & (1u << cy)))
+				continue;
 			struct chunk* o
 				= world_find_chunk(w, (cx + nb[n][0]) * CHUNK_SIZE,
 								   cy * CHUNK_SIZE, (cz + nb[n][1]) * CHUNK_SIZE);

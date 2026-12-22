@@ -108,6 +108,17 @@ struct block_data column_view_get_locked(struct column_view* view, unsigned inde
  * stride entries after the one before. */
 void column_view_get_run_locked(struct column_view* view, unsigned index,
 	unsigned count, struct block_data* out, size_t stride);
+/* What a replacement view shows differently, for the meshes. Bit cy of changed
+ * is set when a cell of that chunk differs. Bit cy of side[] is set when the
+ * chunk cy of the column beside it can see such a cell: SIDE order -x, +x, -z,
+ * +z. A liquid that only settles or wakes at its level does not count. False
+ * when the two cannot be compared; then everything may differ. */
+struct column_view_changes {
+	uint8_t changed;
+	uint8_t side[4];
+};
+bool column_view_compare(struct column_view* before, struct column_view* after,
+	struct column_view_changes* out);
 /* Observer export: compare actual presentation bytes, never a dirty/version
  * cache. Destinations are private packed planes and must not alias backing. */
 bool column_view_copy(struct column_view* view, uint8_t* ids, uint8_t* metadata,

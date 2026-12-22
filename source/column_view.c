@@ -359,6 +359,41 @@ bool column_view_content_matches(struct column_view* v, const uint8_t* heightmap
 static bool view_obsolete(struct column_view* v) {
 	return v->presentation_epoch != __atomic_load_n(&s_presentation_epoch, __ATOMIC_ACQUIRE);
 }
+static void note_change(struct column_view_changes* out, unsigned index) {
+	const unsigned y = index % 128, z = index / 128 % 16, x = index / 2048;
+	/* Light and shapes at a chunk's edge come from one cell further. */
+	const uint8_t cys = (uint8_t)(1u << (y ? y - 1 : 0) / 16 | 1u << y / 16
+		| 1u << (y < 127 ? y + 1 : y) / 16);
+	out->changed |= cys;
+	if(x == 0) out->side[0] |= cys;
+	if(x == 15) out->side[1] |= cys;
+	if(z == 0) out->side[2] |= cys;
+	if(z == 15) out->side[3] |= cys;
+}
+bool column_view_compare(struct column_view* before, struct column_view* after,
+	struct column_view_changes* out) {
+	memset(out, 0, sizeof(*out));
+	if(!before || !after || before->backing != after->backing) return false;
+	thread_stripe_lock(before->backing->mutex);
+	const bool comparable = !view_obsolete(before) && !view_obsolete(after);
+	for(unsigned page = 0; comparable && page < COLUMN_VIEW_PAGES; page++) {
+		/* Neither differs from the server's column here. */
+		if(!before->private_data && !after->private_data
+		   && !before->pages[page] && !after->pages[page]) continue;
+		const unsigned plane = page / PAGES_PER_PLANE;
+		const unsigned first = page % PAGES_PER_PLANE * 256;
+		for(unsigned i = first; i < first + 256; i++) {
+			const uint8_t a = view_read(before, plane, i);
+			const uint8_t b = view_read(after, plane, i);
+			if(a == b) continue;
+			/* 8 and 9 are flowing and still water, 10 and 11 lava. */
+			if(plane == COLUMN_IDS && (a ^ b) == 1 && a >= 8 && a <= 11) continue;
+			note_change(out, i);
+		}
+	}
+	thread_stripe_unlock(before->backing->mutex);
+	return comparable;
+}
 static bool preserve_page(struct column_view* v, unsigned page) {
 	if(view_obsolete(v)) return true;
 	if(v->private_data || v->pages[page]) return true;
