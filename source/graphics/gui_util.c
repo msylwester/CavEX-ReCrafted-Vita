@@ -1714,8 +1714,13 @@ void gutil_texquad_rt(int x, int y, int tx, int ty, int sx, int sy, int width,
 		(uint16_t[]) {tx, ty + sy, tx, ty, tx + sx, ty, tx + sx, ty + sy});
 }
 
+/* Every caller draws the pointer (the Wii hand) with this. The Vita has touch,
+ * so its build shows no pointer: the touched widget lights up by itself. */
 void gutil_texquad_rt_any(int x, int y, float angle, int tx, int ty, int sx,
 						  int sy, float width, float height) {
+#ifdef VITA_UI
+	return;
+#endif
 	width *= 0.707107F; // 1 / sqrt(2)
 	height *= 0.707107F;
 	angle -= glm_rad(45.0F);

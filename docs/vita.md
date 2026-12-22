@@ -83,7 +83,8 @@ console.
   together with `resources/*.shader`.
 - **Button icons and words:** `VITA_UI` (`source/console_words.h`) picks the Vita
   button pictures and says "Vita" and "memory card" where the Wii build says
-  "Wii" and "SD card". A PC build with `-DVITA_UI` shows the same, for pictures
+  "Wii" and "SD card". It also hides the hand pointer; the touched or selected
+  button lights up. A PC build with `-DVITA_UI` shows the same, for pictures
   of the menus. Files in `vita/assets/` replace those of the same name in
   `assets/`. `vita/button-icons/build_sheet.py` makes the sheet of buttons.
 - **Not there yet:** analog walking speed, the untinted colour of the holiday
